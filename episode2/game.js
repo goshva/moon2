@@ -23,7 +23,7 @@ $('sound').onclick=()=>{
 };
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('help').onclick=()=>dialog('Пиркс / 02','Управление',
- '<b>Спуск · Пробел или клик</b> — один тормозной импульс. WASD или мышь задают направление. В центре экрана тяга вертикальна. Голубая точка показывает тягу, оранжевая — пилота, линия — снос. Гаси снос встречным импульсом. Держи стрелку в голубой зоне. У тебя 36 импульсов и 32 секунды. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>E</b> — удерживать при сканировании<br><b>F</b> — удерживать у буровой у маяка с полостью<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к оранжевому ромбу, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
+ '<b>Спуск · Пробел или клик</b> — один тормозной импульс. WASD или мышь задают направление. В центре экрана тяга вертикальна. Голубая точка показывает тягу, оранжевая — пилота, линия — снос. Гаси снос встречным импульсом. Держи стрелку в голубой зоне. У тебя 36 импульсов и 32 секунды. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>E</b> — удерживать при сканировании<br><b>F</b> — удерживать у буровой у маяка с полостью<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>M</b> — радар и навигация. Красный крест — цель, синий — станция O₂.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к оранжевому ромбу, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
 function menu(){
  resetVision();state='menu';keys.clear();$('menu').hidden=false;$('veil').hidden=$('hud').hidden=$('pause').hidden=true;
 }
@@ -31,7 +31,7 @@ $('back').onclick=menu;
 function pauseGame(){
  if(!['drop','play'].includes(state))return;
  const prev=state;state='pause';keys.clear();
- dialog('Связь приостановлена','Пауза',prev==='drop'?'WASD / мышь — направление. Пробел или клик — импульс. Верни мышь в центр для вертикальной тяги. Держи стрелку в голубой зоне. Сброс на 2 м · Касание до '+touchLabel+' м/с.':'WASD — движение · Shift — спринт<br>Пробел — прыжок · E — сканирование<br>Q — путь к O₂ · F — бурение<br>Мышь — обзор · R — вернуть камеру','ПРОДОЛЖИТЬ',()=>state=prev);
+ dialog('Связь приостановлена','Пауза',prev==='drop'?'WASD / мышь — направление. Пробел или клик — импульс. Верни мышь в центр для вертикальной тяги. Держи стрелку в голубой зоне. Сброс на 2 м · Касание до '+touchLabel+' м/с.':'WASD — движение · Shift — спринт<br>Пробел — прыжок · E — сканирование<br>M — радар · Q — путь к O₂ · F — бурение<br>Мышь — обзор · R — вернуть камеру','ПРОДОЛЖИТЬ',()=>state=prev);
 }
 $('pause').onclick=pauseGame;
 window.onblur=pauseGame;
@@ -42,6 +42,7 @@ window.onkeydown=e=>{
   if(state==='play'&&!e.repeat&&e.code==='KeyQ'&&stage&&stage<8&&!atPump){
    route=!route;say(route?'Войди в зелёный круг O₂ · Автозаправка':'Маршрут к заданию',2);
   }
+  if(e.code==='KeyM'&&!e.repeat)navVisible=!navVisible;
   if(e.code==='KeyR'){resetLook();flight.mx=flight.mz=0;}
   keys.add(e.code);
   if(e.code==='KeyE'&&!e.repeat&&state==='play'&&stage>0&&stage<=8)pump();
@@ -51,18 +52,9 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys.delete(e.code);
 let seed=1972;
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-const pits=[[-7,25,5],[6,53,6],[-11,92,9],[7,124,10],[-5,158,7],[12,194,8],[-14,224,6],[9,259,10],[-5,305,16]];
-function ground(a,b){
- let h=.48*Math.sin(a*.21+b*.12)+.32*Math.cos(b*.33)+.09*Math.sin(a*.8-b*.63);
- const pit=Math.hypot(a+19,b-305);
- if(pit<12)h-=16*clamp((12-pit)/1.8,0,1);
- for(const [u,v,r] of pits){
-  const q=Math.hypot(a-u,b-v)/r;
-  if(q<1.4)h+=r*(.09*Math.exp(-((q-1)**2)*42)-.31*Math.max(0,1-q*q));
- }
- const m=Math.max(0,Math.abs(a)-24+6*Math.sin(b*.069),b-310,-b-20);
- return h+Math.min(1,m/38)*(10+4*Math.sin(a*.13+b*.08)+1.5*Math.sin(a*.31-b*.13)+.7*Math.cos(a*.5+b*.39));
-}
+const siteLayout=[[0,83,'3D-скафандр'],[-13,110,'Антенна'],[14,146,'Элемент питания'],[-10,180,'Блок радара'],[11,215,'Профиль A'],[-12,249,'Профиль B'],[0,287,'Профиль C']], pumpLayout=[[0,83,'Принтер'],[6,146,'Склад'],[2,215,'Маяк A'],[-3,249,'Маяк B'],[-8,279,'Резерв у кратера']];
+let heightAt;
+function ground(a,b){return heightAt(a,-b)}
 const boxGeo=new T.BoxGeometry(),ballGeo=new T.SphereGeometry(1,24,16);
 function mesh(parent,geo,color,a,b,c,w=1,h=1,d=1,lit=true){
  const obj=new T.Mesh(geo,color.isMaterial?color:lit?new T.MeshStandardMaterial({color}):new T.MeshBasicMaterial({color}));
@@ -87,7 +79,6 @@ function glow(parent,color,size,opacity=1){
 }
 let flare,dust,sky;
 function landscape(){
- const heightAt=lunarSurface();
  flare=group(scene);glow(flare,0xffbb78,170,.55);glow(flare,0xffecbf,46);
  glow(flare,0xffc692,80,.72).scale.set(155,2,1);
  ball(flare,0xffffff,0,0,0,3.8,3.8,3.8,false).material.fog=false;
@@ -98,7 +89,7 @@ function landscape(){
  for(let i=0;i<gravel.count;i++){
   const a=(rand()-.5)*(i%2?108:340),b=rand()*534-117;
   const edge=clamp((Math.abs(a)-21)/22,0,1);
-  const r=(.33+edge*(1.5+Math.sin(.1*a+.07*b)))*rand()**3+.035;
+  const r=(.33+edge*(.5+.25*Math.sin(.1*a+.07*b)))*rand()**3+.035;
   dummy.position.set(a,heightAt(a,-b)-r*.14,-b);dummy.rotation.set(rand(),rand()*6,rand());dummy.scale.set(r*1.3,r*.72,r);
   dummy.updateMatrix();gravel.setMatrixAt(i,dummy.matrix);gravel.setColorAt(i,new T.Color(0x85848a).multiplyScalar(rand()+.18));
  }
@@ -167,7 +158,8 @@ function setup(){
  shadow=new T.DirectionalLight(0xfff0d7,3.8);shadow.castShadow=true;
  Object.assign(shadow.shadow.camera,{left:-36,right:36,top:36,bottom:-36,far:155});
  shadow.shadow.mapSize.set(2048,2048);shadow.shadow.normalBias=.035;scene.add(shadow,shadow.target);
- sites=[[0,83,'3D-скафандр'],[-13,110,'Антенна'],[14,146,'Элемент питания'],[-10,180,'Блок радара'],[11,215,'Профиль A'],[-12,249,'Профиль B'],[0,287,'Профиль C']].map(([a,b,name],i)=>{
+ heightAt=lunarSurface();
+ sites=siteLayout.map(([a,b,name],i)=>{
   const g=group(scene,a,ground(a,b),-b),color=i<4?orange:cyan;
   hoop(g,2.6,color);box(g,dark,0,.15,0,2.5,.35,1.7);
   if(!i){
@@ -243,7 +235,7 @@ function begin(checkpoint=false,retry=false){
  for(const p of particles)p.life=0;
  impacts.forEach((p,i)=>{p.wait=i*.82+.32;p.o.visible=p.m.visible=false});
  sites.forEach((s,i)=>s.g.visible=i>=stage&&i<7);
- resetEquipment();resetCave();resetLook();ring.visible=false;equip();releasePilot();dust.visible=false;
+ resetEquipment();resetCave();resetLook();radarSmoothedAngle=0;ring.visible=false;equip();releasePilot();dust.visible=false;
  for(const p of particles)p.o.visible=false;
  if(!checkpoint){launch();tone(190,1.8,28,.26,'triangle')}
 }
@@ -277,7 +269,7 @@ function hazards(dt,dx,dz){
   p.wait-=dt;
   if(p.wait>0)continue;
   if(!p.o.visible){
-   p.a=clamp(x+dx*.92+(rand()-.5)*5,-21,21);p.b=z+dz*.92+(rand()-.5)*4;
+   p.a=x+dx*.92+(rand()-.5)*5;p.b=z+dz*.92+(rand()-.5)*4;
    p.h=ground(p.a,p.b);p.o.position.set(p.a,p.h+.22,-p.b);
    p.o.visible=p.m.visible=true;
    p.o.material.depthTest=false;p.o.material.transparent=true;p.o.material.opacity=.86;p.o.material.depthWrite=false;
@@ -308,8 +300,8 @@ function play(dt){
  const dz=(az*Math.cos(look.yaw)+ax*Math.sin(look.yaw))*speed;
  if(stage>=10){underground(dt,dx,dz);return}
  const slide=Math.exp(-dt*7);
- x=clamp(x+dx*dt+flight.vx*(1-slide)/7,-22,22);
- z=clamp(z+dz*dt+flight.vz*(1-slide)/7,-15,291);
+ x=clamp(x+dx*dt+flight.vx*(1-slide)/7,-510,510);
+ z=clamp(z+dz*dt+flight.vz*(1-slide)/7,-370,660);
  flight.vx*=slide;flight.vz*=slide;
  vy-=8*dt;y=Math.max(0,y+vy*dt);if(!y)vy=0;
  for(const [a,b,r] of rocks){
@@ -405,7 +397,7 @@ function frame(dt){
  time+=dt;hit=Math.max(0,hit-dt);shake=Math.max(0,shake-dt*.72);
  if(state==='drop'){
   descend(dt);
-  if(state==='drop'){drawFlight(dt);return}
+  if(state==='drop'){drawFlight(dt);updateMinimap(dt);return}
  }else{tumble(dt);play(dt)}
  dust.visible=time<1&&!stage;
  dust.position.set(flight.px,ground(flight.px,flight.pz)+.04,-flight.pz);dust.material.opacity=clamp(1-time,0,.45);
@@ -428,7 +420,7 @@ function frame(dt){
   if(!p.o.visible)continue;
   p.life-=dt;p.dy-=5*dt;p.o.position.x+=p.dx*dt;p.o.position.y+=p.dy*dt;p.o.position.z+=p.dz*dt;
  }
- vision(dt);hud();renderer.render(scene,cam);
+ vision(dt);hud();updateMinimap(dt);renderer.render(scene,cam);
 }
 function lighting(){
  const h=ground(x,z);

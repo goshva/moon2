@@ -12,7 +12,7 @@ function direction(s){
  return [vertical,horizontal].filter(Boolean).join(' + ')
 }
 function buildEquipment(){
- depots=[[0,83,'Принтер'],[6,146,'Склад'],[2,215,'Маяк A'],[-3,249,'Маяк B'],[-8,279,'Резерв у кратера']].map(([a,b,name])=>{
+ depots=pumpLayout.map(([a,b,name])=>{
   const g=group(scene,a,ground(a,b),-b);
   const boundary=[];
   for(let i=0;i<80;i++){

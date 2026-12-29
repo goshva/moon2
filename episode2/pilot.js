@@ -1,0 +1,295 @@
+'use strict';
+// Circumference profiles in metres, local forward is -Z.
+function profile(parent,mat,rows,wrinkle=0,detail=28,sculpt=null){
+ const vertices=[],uv=[],faces=[],cols=detail+1;
+ for(let j=0;j<rows.length;j++){
+  const [h,w,d=w,offset=0]=rows[j];
+  for(let i=0;i<cols;i++){
+   const a=tau*(i/detail-.5);
+   const ripple=wrinkle*(.6*Math.sin(h*128+1.9*Math.sin(a*2+h*17))+.4*Math.sin(h*197+a*4));
+   let x=Math.sin(a)*(w+ripple),z=offset-Math.cos(a)*(d+ripple);
+   let u=i/detail,v=j/(rows.length-1);
+   if(sculpt)[x,z,u,v]=sculpt(x,h,z,a);
+   vertices.push(x,h,z);uv.push(u,v);
+   if(j&&i){const k=j*cols+i;faces.push(k-cols-1,k-1,k,k-cols-1,k,k-cols)}
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(faces);geo.computeVertexNormals();
+ return mesh(parent,geo,mat,0,0,0)
+}
+function tubePath(parent,mat,r,points){
+ const spline=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+ return mesh(parent,new T.TubeGeometry(spline,20,r,7,false),mat,0,0,0)
+}
+const faceMap=new T.TextureLoader().load(portrait);faceMap.colorSpace=T.SRGBColorSpace;
+function pilotHead(parent){
+ const skin=new T.MeshStandardMaterial({color:0xb97855,roughness:.79});
+ const hair=new T.MeshStandardMaterial({color:0x2d211b,roughness:.99});
+ const head=group(parent);
+ const rows=[];
+ for(let i=0;i<=64;i++){
+  const t=i/64;
+  const w=.081*Math.sqrt(Math.max(.001,1-(2*t-1)**2))**.72;
+  const back=.105*Math.sqrt(Math.max(.001,1-((t-.56)/.56)**2));
+  rows.push([.237*t,w,back,.016]);
+ }
+ const facial=new T.MeshStandardMaterial({map:faceMap,roughness:.84});
+ profile(head,facial,rows,0,80,(x,h,z,a)=>{
+  const t=h/.237,front=Math.max(0,Math.cos(a));
+  const lobe=(u,v,w,d)=>Math.exp(-(((Math.abs(x)-u)/w)**2+((t-v)/d)**2));
+  const shape=.032*lobe(0,.37,.014,.072)+.018*lobe(0,.47,.011,.11)
+    +.008*lobe(.035,.615,.034,.05)-.009*lobe(.032,.545,.021,.043)
+    +.012*lobe(.046,.43,.028,.082)+.016*lobe(0,.23,.041,.105)
+    +.029*lobe(0,.094,.038,.105);
+  z-=front*shape;
+  if(t<.25)z-=.063*(1-t*4);
+  if(t>.72){x*=1-.14*(t-.72)/.28;z*=1-.13*(t-.72)/.28}
+  const u=.50-x/.255;
+  return [x,z,front>0?u:.50-Math.sign(x)*.246,.039+.958*t]
+ });
+ // Short hair follows the hairline, temples and occipital contour.
+ const crown=new T.SphereGeometry(1,56,30);
+ const pos=crown.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const a=Math.atan2(pos.getX(i),-pos.getZ(i)),f=Math.cos(a);
+  const edge=1.92-1.08*f+.095*Math.cos(4*a)+.019*Math.sin(43*a);
+  const b=Math.acos(clamp(pos.getY(i),-1,1))/Math.PI*edge;
+  const fuzz=1+.009*Math.sin(173*a+b*99);
+  pos.setXYZ(i,.088*Math.sin(a)*Math.sin(b)*fuzz,.127+.116*Math.cos(b),.016-.114*Math.cos(a)*Math.sin(b)*fuzz);
+ }
+ crown.computeVertexNormals();mesh(head,crown,hair,0,0,0);
+ for(const side of [-1,1]){
+  const ear=ball(head,skin,side*.08,.101,.009,.014,.03,.019);ear.rotation.x=.24;
+  ball(head,0x854c39,side*.091,.104,.007,.004,.018,.011);
+  tubePath(head,0x23252a,.005,[[side*.086,.115,.027],[side*.094,.134,.006],[side*.094,.105,-.011],[side*.074,.064,-.075]]);
+ }
+ return head
+}
+// Object-local frost stays attached to the face, clothing and articulated limbs.
+function frostLayer(root,cloth){
+ const amount={value:0},materials=new Set();
+ root.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial)materials.add(o.material)});
+ for(const material of materials){
+  if(material.onBeforeCompile!==T.Material.prototype.onBeforeCompile)continue;
+  const fabric=material===cloth;
+  material.customProgramCacheKey=()=>fabric?'fabric-frost':'frost';
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.iceAmount=amount;
+   shader.vertexShader='varying vec3 localIce;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalIce=position;');
+   shader.fragmentShader=`
+    varying vec3 localIce;
+    uniform float iceAmount;
+    float grain(vec3 p){
+     p=fract(p*vec3(.1031,.1030,.0973));
+     p+=dot(p,p.yzx+33.33);
+     return fract((p.x+p.y)*p.z);
+    }
+    float frostNoise(vec3 p){
+     vec3 k=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+     return mix(mix(mix(grain(k),grain(k+vec3(1,0,0)),u.x),
+      mix(grain(k+vec3(0,1,0)),grain(k+vec3(1,1,0)),u.x),u.y),
+      mix(mix(grain(k+vec3(0,0,1)),grain(k+vec3(1,0,1)),u.x),
+      mix(grain(k+vec3(0,1,1)),grain(k+vec3(1,1,1)),u.x),u.y),u.z);
+    }
+   `+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec3 pt=localIce;
+    float fine=grain(floor(pt*530.));
+    float patchIce=.56*frostNoise(pt*13.)+.29*frostNoise(pt*51.)+.15*fine;
+    float ice=smoothstep(.42,.69,patchIce+1.22*(iceAmount-.5));
+    ${fabric?'diffuseColor.rgb*=.87+.13*fine+.06*sin(pt.y*1180.)*sin(pt.x*1220.);':''}
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.79,.96)*(.49+.51*fine),ice*.91);
+   `).replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,.15+.26*fine,ice);
+   `).replace('#include <opaque_fragment>',`
+    float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+    outgoingLight+=ice*vec3(.38,.72,1.)*(.13+.48*edge+.41*smoothstep(.91,1.,fine));
+    #include <opaque_fragment>`);
+  };
+ }
+ const bits=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshStandardMaterial({color:0xb6edff,roughness:.16,emissive:0x274159}),48);
+ bits.frustumCulled=false;bits.visible=false;root.add(bits);
+ const dummy=new T.Object3D();
+ let start=-1,scale=0;
+ function shed(ice){
+  if(ice<.03)return;
+  scale=ice;start=flight.clock;
+ }
+ function shards(t){
+  const age=t-start;
+  bits.visible=age>=0&&age<.52&&amount.value>.002;
+  if(!bits.visible)return;
+  bits.count=Math.ceil(48*scale);
+  for(let i=0;i<bits.count;i++){
+   const angle=i*2.4,r=.14+age*(.48+(i%7)*.14);
+   dummy.position.set(Math.sin(angle)*r,.24+(i*17%47)*.032-age*(.4+i%4*.32),Math.cos(angle)*r);
+   dummy.rotation.set(i+age*7,age*11,angle);
+   const size=(1-age/.52)*(.008+.003*(i%4));
+   dummy.scale.set(size,.45*size,1.9*size);dummy.updateMatrix();bits.setMatrixAt(i,dummy.matrix);
+  }
+  bits.instanceMatrix.needsUpdate=true;
+ }
+ return {amount,shed,shards,freeze(value){amount.value=value;if(value===0){bits.visible=false;start=-1}}}
+}
+function astronaut(parent){
+ const g=group(parent),hips=group(g,0,.94,0),spine=group(hips,0,.055),joints=[];
+ const cloth=new T.MeshStandardMaterial({color:0x586371,roughness:.9});
+ const rubber=new T.MeshStandardMaterial({color:0x22252c,roughness:.74});
+ const alloy=new T.MeshStandardMaterial({color:0xa4a8aa,metalness:.45,roughness:.36});
+ const trim=new T.MeshStandardMaterial({color:0xe75a20,roughness:.68});
+ const shell=new T.MeshStandardMaterial({color:0xe0ded2,roughness:.5});
+ const sleeve=(p,rows)=>{
+  const dense=[];
+  for(let i=1;i<rows.length;i++){
+   const prev=rows[i-1],next=rows[i],n=Math.ceil((next[0]-prev[0])/.008);
+   for(let j=0;j<n;j++)dense.push(prev.map((x,k)=>x+(next[k]-x)*j/n))
+  }
+  dense.push(rows.at(-1));return profile(p,cloth,dense,.0036)
+ };
+ const band=(p,mat,h,r,len,d=r)=>profile(p,mat,[[h-len/2,r,d],[h+len/2,r,d]]);
+ sleeve(spine,[[-.055,.16,.12],[.08,.154,.109],[.19,.168,.113],[.31,.203,.135],[.402,.212,.12],[.456,.173,.089],[.495,.072,.077]]);
+ sleeve(hips,[[-.112,.086,.084],[-.068,.173,.131],[.052,.172,.12],[.09,.152,.108]]);
+ band(hips,rubber,.068,.174,.064,.13);
+ box(hips,alloy,0,.069,-.132,.083,.05,.014);
+ const neck=group(spine,0,.51,-.015);
+ ball(neck,0xb67c5c,0,-.013,.018,.065,.09,.068);
+ const head=pilotHead(neck);
+ band(spine,rubber,.476,.102,.057,.105);
+ const kit=group(spine);
+ const helmet=group(kit,0,.617,-.012);
+ ball(helmet,shell,0,0,.008,.168,.179,.172);
+ ball(helmet,rubber,0,.002,-.05,.166,.152,.166);
+ const visor=ball(helmet,0xb16824,0,.003,-.059,.161,.143,.165);
+ visor.material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   float rim=smoothstep(.02,.045,r.y+.045*sin(r.x*19.)+.015*sin(r.x*52.));
+   vec3 sand=vec3(.85,.38,.07)*(.35+.06*sin(22.*r.y+sin(r.x*23.))+.035*sin(92.*r.y));
+   outgoingLight=mix(sand,vec3(.038,.019,.008),rim)+vec3(1.,.52,.1)*pow(max(0.,dot(r,normalize(vec3(.4,.24,1.)))),48.)+outgoingLight*.17;
+   #include <opaque_fragment>`);
+ };
+ for(const v of [.46,.49])band(kit,alloy,v,.165,.025,.157);
+ const pack=group(kit,0,.232,.207);
+ box(pack,shell,0,0,0,.32,.49,.18);
+ box(pack,rubber,0,.023,.099,.28,.32,.022);
+ box(pack,trim,0,.198,.101,.302,.058,.02);
+ for(let i=0;i<7;i++)box(pack,alloy,0,.12-i*.021,.115,.215,.008,.009);
+ box(pack,cyan,0,-.085,.115,.134,.016,.009,false);
+ for(const s of [-1,1]){
+  const leg=group(hips,s*.091,0),knee=group(leg,0,-.433),foot=group(knee,0,-.419);
+  const arm=group(spine,s*.216,.403),elbow=group(arm,0,-.299),hand=group(elbow,0,-.257);
+  joints.push({s,leg,knee,foot,arm,elbow,hand});
+  sleeve(leg,[[-.46,.061,.061],[-.382,.069,.077],[-.235,.081,.088],[-.095,.092,.11],[.014,.085,.092]]);
+  ball(knee,rubber,0,0,0,.072,.08,.08);
+  sleeve(knee,[[-.407,.053,.061],[-.323,.058,.061],[-.178,.073,.085],[-.084,.07,.075],[.016,.063,.071]]);
+  ball(knee,cloth,0,-.006,-.047,.062,.086,.046);
+  band(knee,trim,-.283,.068,.029,.071);
+  band(knee,rubber,-.349,.066,.048,.075);
+  profile(foot,rubber,[[-.09,.062,.138,-.055],[-.064,.067,.145,-.055],[-.023,.065,.137,-.055],[.014,.064,.099,-.019],[.091,.064,.073,0]]);
+  profile(foot,alloy,[[-.062,.068,.146,-.055],[-.054,.068,.146,-.055]]);
+  box(leg,cloth,s*.078,-.186,.01,.05,.145,.12);
+  box(leg,rubber,s*.104,-.158,.01,.008,.022,.111);
+  ball(arm,cloth,0,0,0,.078,.078,.089);
+  sleeve(arm,[[-.307,.049,.053],[-.193,.061,.064],[-.087,.072,.077],[.004,.073,.079],[.055,.05,.057]]);
+  band(arm,trim,-.087,.075,.052,.082);
+  band(arm,alloy,-.126,.074,.009,.076);
+  ball(elbow,rubber,0,0,0,.054,.062,.058);
+  sleeve(elbow,[[-.252,.039,.043],[-.164,.051,.056],[-.068,.059,.067],[.018,.048,.048]]);
+  band(elbow,rubber,-.231,.05,.054,.052);
+  band(elbow,trim,-.207,.051,.013,.055);
+  ball(hand,rubber,0,-.041,0,.035,.063,.049);
+  for(let i=0;i<4;i++)ball(hand,rubber,-s*.01,-.103+.005*Math.abs(i-1),.023*i-.034,.015,.04,.013).rotation.z=-s*.42;
+  ball(hand,rubber,-s*.024,-.042,-.041,.019,.04,.017).rotation.x=.47;
+  // Harness, buckles and helmet plumbing.
+  tubePath(spine,rubber,.025,[[s*.116,.044,.091],[s*.14,.31,.11],[s*.142,.449,.076],[s*.138,.469,-.048],[s*.118,.334,-.112],[s*.125,.039,-.085]]);
+  for(const z of [-1,1]){
+   box(spine,alloy,s*.137,.317,z*.126,.055,.054,.012);
+   box(spine,rubber,s*.137,.317,z*.134,.038,.029,.008);
+  }
+  ball(helmet,alloy,s*.161,0,0,.025,.073,.073);
+  ball(helmet,trim,s*.179,0,0,.011,.055,.055);
+  tubePath(kit,rubber,.018,[[s*.145,.579,.06],[s*.192,.433,.167],[s*.176,.148,.215],[s*.14,.11,.195]]);
+  box(pack,alloy,s*.138,0,.113,.012,.448,.01);
+ }
+ // Pressure seams, zipper, utility pockets and harness locks.
+ tubePath(spine,rubber,.006,[[0,.07,-.113],[0,.225,-.12],[0,.33,-.139],[0,.447,-.101]]);
+ box(spine,alloy,0,.38,-.131,.013,.036,.009);
+ for(const s of [-1,1]){
+  const pocket=group(spine,.072*s,.286,-.127);
+  pocket.rotation.y=-s*.18;
+  box(pocket,cloth,0,0,0,.096,.106,.017);
+  box(pocket,rubber,0,.038,-.01,.094,.014,.006);
+  box(pocket,alloy,0,.037,-.014,.016,.018,.006);
+  tubePath(spine,alloy,.0025,[[s*.127,.08,.08],[s*.145,.29,.098],[s*.135,.442,.077]]);
+  box(hips,rubber,s*.15,.058,.06,.062,.083,.061);
+  box(hips,alloy,s*.15,.058,.093,.028,.032,.006);
+ }
+ box(spine,trim,0,.27,.139,.174,.044,.009);
+ function equip(sealed){
+  kit.visible=!!sealed;head.visible=!sealed;
+  cloth.color.setHex(sealed?0xd4d3ca:0x586371);
+  for(const l of joints){
+   l.arm.scale.set(sealed?1.19:1,1,sealed?1.19:1);
+   l.leg.scale.set(sealed?1.07:1,1,sealed?1.12:1)
+  }
+ }
+ const frost=frostLayer(g,cloth);
+ let phase=0,stride=0;
+ function pose(t,dt,speed,airborne,flightMode=false,thrust=0,recoil=0,side=0,fore=0){
+  stride=flightMode?0:T.MathUtils.lerp(stride,Math.min(1,speed/8),1-Math.exp(-dt*15));
+  phase=flightMode?0:phase+dt*(8+speed*.76);
+  const swing=Math.sin(phase),lift=Math.cos(phase);
+  hips.position.y=.94+(flightMode?0:stride*(.063*swing*swing-.028));
+  hips.rotation.y=.095*swing*stride;
+  spine.rotation.set(-.21*stride-.07*thrust,-.29*swing*stride,.04*stride*lift);
+  neck.rotation.set(.13*stride+.035*Math.sin(t*3),.12*Math.sin(t*1.6)+.13*swing*stride,0);
+  if(flightMode){
+   spine.rotation.x+=.48*fore-.6*recoil;
+   spine.rotation.z+=.46*side;
+   neck.rotation.x+=.9*recoil+.31*fore;
+   neck.rotation.z=.47*side;
+  }
+  for(const {s,leg,knee,foot,arm,elbow,hand} of joints){
+   const f=s*swing*stride;
+   leg.rotation.x=flightMode?.41+.19*s*Math.sin(t*2):airborne?.55+s*.34:.075+.21*stride+.77*f;
+   leg.rotation.z=s*(flightMode?.18:.025);
+   knee.rotation.x=flightMode?-.65-.17*s*Math.sin(t*2):airborne?-1.1:-.135-stride*(.32+Math.max(0,s*lift)*1.16);
+   foot.rotation.x=flightMode?-.26:-.43*f;
+   arm.rotation.set(flightMode?.48-.12*thrust:-.17-.81*f,0,s*(flightMode?.29:.13+stride*.08));
+   elbow.rotation.x=flightMode?1.03:.31+stride*1.02+.18*f;
+   hand.rotation.x=-.11;
+   if(flightMode){
+    leg.rotation.z-=side*.52;
+    leg.rotation.x-=fore*.75+recoil*.9;
+    knee.rotation.x+=recoil*1.35;
+    arm.rotation.z+=s*recoil*.7-side*.29;
+    arm.rotation.x-=fore*.57+recoil*1.12;
+    elbow.rotation.x-=.8*recoil;
+    const frozen=frost.amount.value;
+    leg.rotation.x=T.MathUtils.lerp(leg.rotation.x,.08,frozen);
+    knee.rotation.x=T.MathUtils.lerp(knee.rotation.x,-.14,frozen);
+    arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,.07,frozen);
+    elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,.18,frozen);
+    arm.rotation.z=T.MathUtils.lerp(arm.rotation.z,s*.14,frozen);
+   }
+  }
+  if(flightMode){
+   const freedom=1-frost.amount.value;
+   neck.rotation.set(neck.rotation.x*freedom,neck.rotation.y*freedom,neck.rotation.z*freedom);
+  }
+ }
+ equip(true);pose(0,0,0,false);
+ function brace(weight){
+  hips.position.y-=.14*weight;
+  spine.rotation.x-=.4*weight;
+  neck.rotation.x+=.2*weight;
+  for(const {leg,knee,arm,s} of joints){
+   leg.rotation.x+=.5*weight;knee.rotation.x-=1.01*weight;
+   arm.rotation.z+=s*.42*weight;
+  }
+ }
+ return {g,equip,pose,brace,...frost}
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Лунная одиссея II • Пиркс</title>
+<link rel="icon" href="../favico.ico">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#030507;color:white;font:16px Arial,sans-serif;overflow:hidden;user-select:none;--hot:#ff6729;--pad:6vw}
+[hidden]{display:none!important}canvas,#menu,#veil,#hud,#flash{position:fixed;inset:0;width:100%;height:100%}
+#menu{background:linear-gradient(0deg,#020509bd,transparent 23%),linear-gradient(90deg,#02040677,transparent 65%),url(cover.png) 55% center/cover}
+header,footer,nav,.row,button,.brand{display:flex;align-items:center}header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between}header{top:5vh}footer{bottom:5vh}
+.brand{font-weight:900;letter-spacing:.25em;font-size:19px;gap:14px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7}.brand svg{width:50px;height:44px}
+nav{position:fixed;right:var(--pad);top:5vh;gap:10px;z-index:5}
+button{color:white;background:#0a0c0f80;border:1px solid #ffffff50;cursor:pointer;height:46px;justify-content:center;gap:14px;padding:0 20px;font:bold 13px Arial;letter-spacing:.09em;border-radius:4px;transition:.18s}
+button:hover,button:focus-visible{background:#ffffff26;border-color:white}nav button{padding:0;width:46px}button:active{transform:scale(.97)}
+main{position:absolute;left:var(--pad);top:49%;transform:translateY(-46%)}
+small,footer,#hud,#toast{font: bold clamp(11px,1vw,15px) Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
+small,.accent{color:var(--hot)}small{display:flex;align-items:center;gap:14px}small:before{content:"";width:38px;height:2px;background:currentColor}
+h1{font:1000 min(8.35vw,13.4vh)/.88 "Arial Black",Arial,sans-serif;letter-spacing:-.055em;margin:.22em 0 .28em;transform:scaleX(1.05);transform-origin:left}
+p{color:#ced1d4;font-size:clamp(15px,1.3vw,21px);line-height:1.55;margin:0 0 4vh} .row{gap:12px}
+.primary{background:var(--hot);color:#110c09;border:none;padding:0 28px}.primary:hover,.primary:focus-visible{background:#ff935a}
+.row button{height:clamp(48px,7vh,65px)}footer{font-weight:400;text-shadow:0 1px 5px black}footer div{display:flex;gap:12px;align-items:center}
+#veil{background:#04080dd9;display:grid;place-items:center;z-index:4;backdrop-filter:blur(8px)}
+article{width:min(90vw,540px);max-height:85vh;overflow:auto;padding:28px 12px}h2{font-size:clamp(26px,4vw,48px);margin:18px 0}article p{font-size:16px;line-height:1.6}a{color:#7edcff}
+#hud{pointer-events:none;background:linear-gradient(#0009,transparent 24%,transparent 75%,#000b);text-shadow:0 2px 6px black}
+#stats,#mission,#toast,#tips,#target,#scan{position:absolute}
+#stats{left:4%;top:5%;width:21%}#stats strong{font:900 32px Arial}progress{width:100%;accent-color:var(--hot);height:12px}
+#mission,#tips,#toast,#scan{left:50%;transform:translateX(-50%);text-align:center}
+#mission{top:6%;width:45%;line-height:1.7}#tips{bottom:4%;width:95%;line-height:2}#toast{bottom:15%;background:#090c10cc;padding:12px;width:max-content;max-width:92%}
+#target{transform:translate(-50%,-100%);text-align:center;white-space:nowrap}#target:after{content:"";display:block;width:13px;height:13px;border:3px solid currentColor;transform:rotate(45deg);margin:10px auto}
+#flash{pointer-events:none}#scan{bottom:21%;width:min(420px,86%);background:#031115e8;padding:12px;color:#75efff}#scan svg{width:100%;height:72px}
+@media(max-aspect-ratio:1/1){#menu{background-position:66% center}main{top:61%;text-shadow:0 2px 10px black}h1{font-size:13vw}#menu:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent,#000a)}footer span{display:none}.row button{padding:0 12px;font-size:11px}#mission{top:17%;width:95%}#stats{width:42%}}
+#flight{position:absolute;bottom:11%;left:50%;transform:translateX(-50%);width:min(440px,88%);font-size:13px;padding:14px 18px;background:linear-gradient(90deg,transparent,#040912b0 12%,#040912b0 88%,transparent)}
+#telemetry{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+#rail{height:7px;position:relative;margin:15px 0 2px;background:linear-gradient(90deg,#ffffff55 33.6%,#72e2ff 33.6% 55.3%,#fa5629 55.3%);border-radius:1px}
+#rail:before{content:"";position:absolute;left:var(--pos);height:19px;width:3px;top:-6px;background:white;box-shadow:0 0 4px #000;transform:translateX(-50%)}
+#rail:after{content:"";position:absolute;left:var(--pos);top:-9px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid white}
+#hud{background:linear-gradient(#0009,transparent 28%,transparent 68%,#000c)}
+@media(max-height:650px){article{padding:10px}#flight{bottom:10%}#tips{bottom:1%}}
+#flight:not([hidden])~#guidance{display:block}
+#guidance{display:none;position:absolute;right:5%;top:44%;transform:translateY(-50%);text-align:center;font-size:12px}
+#pad{width:120px;height:78px;margin:12px auto;position:relative;background:#03091277;border:1px solid}
+#pad:before,#pad:after,#vector,#offset,#drift{position:absolute;left:50%;top:46.15%;display:block}
+#pad:before,#pad:after{content:'';background:#ffffff55}
+#pad:before{width:100%;height:1px;left:0}
+#pad:after{height:100%;width:1px;top:0}
+#vector,#offset{z-index:1;border-radius:50%;box-shadow:0 0 5px #000}
+#vector{border:2px solid #78edff;width:14px;height:14px;margin:-7px}
+#offset{background:var(--hot);width:7px;height:7px;margin:-3.5px}
+#drift{height:2px;background:#ff9367;transform-origin:left center}
+@media(max-width:680px){#guidance{right:1%;transform:translateY(-50%) scale(.75);transform-origin:right}}
+#vision{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 17%,#040c19aa 65%,#03010b 91%);mask-image:radial-gradient(ellipse at center,transparent 12%,black 74%);backdrop-filter:blur(3px) saturate(.18)}
+#cold{position:absolute;left:4%;bottom:16%;line-height:1.75;color:#b9eaff}
+@media(max-width:850px){#cold{bottom:22%;font-size:10px}}
+</style>
+<body>
+<section id="menu">
+<header><div class="brand"><svg viewBox="0 0 52 46"><circle cx="26" cy="23" r="17"/><path d="M13 18C-24 50 42 23 49 9Q51 4 38 8" stroke="#ff6729" stroke-width="3"/><path d="M19 30L26 11 32 22 26 19Z" fill="white" stroke="none"/></svg>ПИРКС</div></header>
+<main><small>Эпизод 02 &nbsp; / &nbsp; Под поверхностью</small>
+<h1>ЛУННАЯ<br>ОДИССЕЯ</h1>
+<p>Затормози над Луной. Доберись до скафандра.<br>Выясни, что скрывает Море Спокойствия.</p>
+<div class="row"><button id="start" class="primary"><svg viewBox="0 0 24 24" fill="currentColor" style="fill:currentColor"><path d="M6 4L19 12 6 20Z"/></svg>НАЧАТЬ ВЫСАДКУ</button>
+<button id="help"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10"/></svg>УПРАВЛЕНИЕ</button></div></main>
+<footer><div><svg class="accent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/></svg>Море Спокойствия</div><span>08°20′ N &nbsp; / &nbsp; 33°13′ E</span></footer>
+</section>
+<nav><button id="pause" hidden title="Пауза (Esc)">Ⅱ</button><button id="sound" title="Звук"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button><button id="full" title="На весь экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></nav>
+<div id="vision"></div><div id="hud" hidden><div id="cold"></div><div id="flight" hidden><div id="telemetry"><span id="reserve"></span><span id="cue"></span><span id="battery"></span></div><div id="rail"></div></div><div id="guidance"><div id="zone"></div><div id="pad"><div id="offset"><i id="drift"></i></div><i id="vector"></i></div><div id="motion"></div></div><div id="stats"></div><div id="mission"></div><div id="target"></div><div id="tips"></div><div id="toast" hidden></div><div id="scan" hidden></div><div id="flash"></div></div>
+<div id="veil" hidden><article><small id="tag"></small><h2 id="heading"></h2><p id="copy"></p><div class="row"><button class="primary" id="ok"></button><button id="back">В МЕНЮ</button></div></article></div>
+<script src="three.min.js"></script><script src="earth.js"></script><script src="cave.js"></script><script src="game.js"></script><script src="portrait.js"></script><script src="pilot.js"></script><script src="surface.js"></script><script src="flight.js"></script><script src="hardware.js"></script><script src="equipment.js"></script><script src="look.js"></script>
+</body></html>

@@ -10,7 +10,9 @@ let radarSmoothedAngle = 0;
 
 function resizeMinimap() {
   const rect = minimapCanvas.getBoundingClientRect();
-  mmSize = Math.round(rect.width) || 340;
+  if(!rect.width)return;
+  mmSize = Math.round(rect.width);
+  if(minimapCanvas.width===Math.floor(mmSize*mmDpr))return;
   minimapCanvas.width  = mmSize * mmDpr;
   minimapCanvas.height = mmSize * mmDpr;
   mmCtx.setTransform(mmDpr, 0, 0, mmDpr, 0, 0);
@@ -18,34 +20,32 @@ function resizeMinimap() {
 new ResizeObserver(resizeMinimap).observe(minimapCanvas);
 
 function updateMinimap(dt) {
-  const flying=state==='drop', below=stage>=10;
+  const below=stage>=10;
   $('radarWrap').hidden=!navVisible||!$('scan').hidden;
-  $('navigation').hidden=!navVisible||flying;
+  $('navigation').hidden=!navVisible;
   if(!navVisible)return;
   const pump=closestPump();
-  const goal=flying?{a:0,b:0,name:'Площадка'}:below?{a:drill.a,b:drill.b+26,name:'Клапан'}:
+  const goal=below?{a:drill.a,b:drill.b+26,name:'Клапан'}:
     stage===8?pump:stage===9?drill:sites[stage];
-  const target=route&&!flying&&stage<8?pump:goal;
-  const px=flying?flight.px:x,pz=flying?flight.pz:z;
+  const target=route&&stage<8?pump:goal;
+  const px=x,pz=z;
   const dist=s=>Math.hypot(s.a-px,s.b-pz);
   const row=(s,label)=>label+'<span>'+Math.ceil(dist(s))+' м · '+direction(s)+'</span>';
-  if(!flying){
-   $('navGoal').hidden=stage===8;
-   $('navGoal').innerHTML=row(goal,goal.name);
-   $('navPump').hidden=below||!stage;
-   $('navPump').innerHTML=row(pump,'O₂ · '+pump.name);
-  }
+  $('navGoal').hidden=stage===8;
+  $('navGoal').innerHTML=row(goal,goal.name);
+  $('navPump').hidden=below||!stage;
+  $('navPump').innerHTML=row(pump,'O₂ · '+pump.name);
   if($('radarWrap').hidden)return;
-  const range=below?36:flying?Math.max(32,dist(goal)*1.12):Math.max(120,Math.ceil(dist(target)*1.08/40)*40);
-  const seconds=Math.max(0,flying?32-flight.clock:air);
+  const range=below?36:Math.max(120,Math.ceil(dist(target)*1.08/40)*40);
+  const seconds=Math.max(0,air);
   $('radarRange').textContent=Math.ceil(range)+' M';
-  $('radarMode').textContent=flying?'FLIGHT':below?'CAVE':'WALK';
-  $('radarAlt').textContent=Math.round(flying?flight.alt:below?-cave.depth:y);
-  $('radarNear').textContent=flying?'PAD':target===pump?'O₂':below?'VALVE':stage>=7?'LIFT':stage>=4?'ABC'[stage-4]:'SITE';
+  $('radarMode').textContent=below?'CAVE':'WALK';
+  $('radarAlt').textContent=Math.round(below?-cave.depth:y);
+  $('radarNear').textContent=target===pump?'O₂':below?'VALVE':stage>=7?'LIFT':stage>=4?'ABC'[stage-4]:'SITE';
   $('radarDist').textContent=Math.ceil(dist(target));
-  $('radarO2').textContent=Math.round(seconds*100/(flying?32:stage?capacity():13));
+  $('radarO2').textContent=Math.round(seconds*100/(stage?capacity():13));
   $('radarTime').textContent=[Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
-  if(mmSize!==minimapCanvas.clientWidth)resizeMinimap();
+  if(mmSize!==minimapCanvas.clientWidth||minimapCanvas.width!==Math.floor(mmSize*mmDpr))resizeMinimap();
   const w = mmSize, h = mmSize;
   const cx = w / 2, cy = h / 2;
   const R_OUTER = w / 2 - 2;
@@ -180,9 +180,9 @@ function updateMinimap(dt) {
     const p=project(s.a,s.b);
     if(p.inside)drawCross(p.x,p.y,color,size);
   }
-  if(!below&&!flying&&stage)for(const d of depots)mark(d,'#639fff',2.5);
-  if(!below&&!flying&&stage<7)for(let i=stage+1;i<7;i++)mark(sites[i],'#db5252',1.7);
-  mark(target,flying?'white':target===pump?'#74b9ff':'#ff4242',4);
+  if(!below&&stage)for(const d of depots)mark(d,'#639fff',2.5);
+  if(!below&&stage<7)for(let i=stage+1;i<7;i++)mark(sites[i],'#db5252',1.7);
+  mark(target,target===pump?'#74b9ff':'#ff4242',4);
   const selected=project(target.a,target.b);
   mmCtx.strokeStyle='white';mmCtx.lineWidth=1.3;
   mmCtx.beginPath();mmCtx.arc(selected.x,selected.y,9,0,Math.PI*2);mmCtx.stroke();

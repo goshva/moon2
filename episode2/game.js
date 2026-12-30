@@ -23,7 +23,7 @@ $('sound').onclick=()=>{
 };
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('help').onclick=()=>dialog('Пиркс / 02','Управление',
- '<b>Спуск · Пробел или клик</b> — один тормозной импульс. WASD или мышь задают направление. В центре экрана тяга вертикальна. Голубая точка показывает тягу, оранжевая — пилота, линия — снос. Гаси снос встречным импульсом. Держи стрелку в голубой зоне. У тебя 36 импульсов и 32 секунды. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>E</b> — удерживать при сканировании<br><b>F</b> — удерживать у буровой у маяка с полостью<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>M</b> — радар и навигация. Красный крест — цель, синий — станция O₂.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к оранжевому ромбу, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
+ '<b>Спуск · Пробел или клик</b> — один тормозной импульс. Тяга всегда направлена вверх. Нажимай, когда появится «Тормози». Запас — 40 импульсов на 40 секунд. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>E</b> — удерживать при сканировании<br><b>F</b> — удерживать у буровой у маяка с полостью<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>M</b> — после посадки радар и навигация. Красный крест — цель, синий — станция O₂.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к оранжевому ромбу, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
 function menu(){
  resetVision();state='menu';keys.clear();$('menu').hidden=false;$('veil').hidden=$('hud').hidden=$('pause').hidden=true;
 }
@@ -31,7 +31,7 @@ $('back').onclick=menu;
 function pauseGame(){
  if(!['drop','play'].includes(state))return;
  const prev=state;state='pause';keys.clear();
- dialog('Связь приостановлена','Пауза',prev==='drop'?'WASD / мышь — направление. Пробел или клик — импульс. Верни мышь в центр для вертикальной тяги. Держи стрелку в голубой зоне. Сброс на 2 м · Касание до '+touchLabel+' м/с.':'WASD — движение · Shift — спринт<br>Пробел — прыжок · E — сканирование<br>M — радар · Q — путь к O₂ · F — бурение<br>Мышь — обзор · R — вернуть камеру','ПРОДОЛЖИТЬ',()=>state=prev);
+ dialog('Связь приостановлена','Пауза',prev==='drop'?'Пробел или клик — вертикальное торможение. Держи стрелку в голубой зоне. Сброс на 2 м · Касание до '+touchLabel+' м/с.':'WASD — движение · Shift — спринт<br>Пробел — прыжок · E — сканирование<br>M — радар · Q — путь к O₂ · F — бурение<br>Мышь — обзор · R — вернуть камеру','ПРОДОЛЖИТЬ',()=>state=prev);
 }
 $('pause').onclick=pauseGame;
 window.onblur=pauseGame;
@@ -42,8 +42,8 @@ window.onkeydown=e=>{
   if(state==='play'&&!e.repeat&&e.code==='KeyQ'&&stage&&stage<8&&!atPump){
    route=!route;say(route?'Войди в зелёный круг O₂ · Автозаправка':'Маршрут к заданию',2);
   }
-  if(e.code==='KeyM'&&!e.repeat)navVisible=!navVisible;
-  if(e.code==='KeyR'){resetLook();flight.mx=flight.mz=0;}
+  if(state==='play'&&e.code==='KeyM'&&!e.repeat)navVisible=!navVisible;
+  if(e.code==='KeyR'){resetLook();}
   keys.add(e.code);
   if(e.code==='KeyE'&&!e.repeat&&state==='play'&&stage>0&&stage<=8)pump();
  }
@@ -226,8 +226,8 @@ function say(message,duration=2){
 }
 function begin(checkpoint=false,retry=false){
  if(!checkpoint&&!retry)locateCave(4+Math.floor(Math.random()*3));
- resetModule();resetVision();
- flight.vx=flight.vz=0;
+ resetModule();resetVision();navVisible=true;
+ $('radarWrap').hidden=$('navigation').hidden=true;
  keys.clear();state=checkpoint?'play':'drop';stage=checkpoint?1:0;
  x=y=vy=time=scan=shake=hit=lastStep=notice=elapsed=0;z=checkpoint?81:0;air=stage?78:13;
  $('hud').hidden=$('pause').hidden=false;$('menu').hidden=true;
@@ -299,10 +299,8 @@ function play(dt){
  const dx=(ax*Math.cos(look.yaw)-az*Math.sin(look.yaw))*speed;
  const dz=(az*Math.cos(look.yaw)+ax*Math.sin(look.yaw))*speed;
  if(stage>=10){underground(dt,dx,dz);return}
- const slide=Math.exp(-dt*7);
- x=clamp(x+dx*dt+flight.vx*(1-slide)/7,-510,510);
- z=clamp(z+dz*dt+flight.vz*(1-slide)/7,-370,660);
- flight.vx*=slide;flight.vz*=slide;
+ x=clamp(x+dx*dt,-510,510);
+ z=clamp(z+dz*dt,-370,660);
  vy-=8*dt;y=Math.max(0,y+vy*dt);if(!y)vy=0;
  for(const [a,b,r] of rocks){
   const dist=Math.hypot(x-a,z-b);
@@ -397,7 +395,7 @@ function frame(dt){
  time+=dt;hit=Math.max(0,hit-dt);shake=Math.max(0,shake-dt*.72);
  if(state==='drop'){
   descend(dt);
-  if(state==='drop'){drawFlight(dt);updateMinimap(dt);return}
+  if(state==='drop'){drawFlight(dt);return}
  }else{tumble(dt);play(dt)}
  dust.visible=time<1&&!stage;
  dust.position.set(flight.px,ground(flight.px,flight.pz)+.04,-flight.pz);dust.material.opacity=clamp(1-time,0,.45);

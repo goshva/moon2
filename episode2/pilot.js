@@ -134,9 +134,22 @@ function frostLayer(root,cloth){
  }
  return {amount,shed,shards,freeze(value){amount.value=value;if(value===0){bits.visible=false;start=-1}}}
 }
+// Fine woven relief shared by both the printed suit and the wearable shell.
+function fabricMap(){
+ const size=128,data=new Uint8Array(size*size);
+ for(let i=0;i<data.length;i++){
+  const u=(i%size)*Math.PI/4,v=Math.floor(i/size)*Math.PI/4;
+  data[i]=128+45*Math.cos(2*u)+45*Math.cos(2*v)+30*Math.sin(u)*Math.sin(v);
+ }
+ const map=new T.DataTexture(data,size,size,T.RedFormat);
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(6,4);
+ map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+ map.needsUpdate=true;return map
+}
+const weave=fabricMap();
 function astronaut(parent){
  const g=group(parent),hips=group(g,0,.94,0),spine=group(hips,0,.055),joints=[];
- const cloth=new T.MeshStandardMaterial({color:0x586371,roughness:.9});
+ const cloth=new T.MeshStandardMaterial({color:0x586371,roughness:.94,bumpMap:weave,bumpScale:.0012});
  const rubber=new T.MeshStandardMaterial({color:0x22252c,roughness:.74});
  const alloy=new T.MeshStandardMaterial({color:0xa4a8aa,metalness:.45,roughness:.36});
  const trim=new T.MeshStandardMaterial({color:0xe75a20,roughness:.68});
@@ -159,7 +172,7 @@ function astronaut(parent){
  const head=pilotHead(neck);
  band(spine,rubber,.476,.102,.057,.105);
  const kit=group(spine);
- const helmet=group(kit,0,.617,-.012);
+ const helmet=group(kit,0,.646,-.012);
  ball(helmet,shell,0,0,.008,.168,.179,.172);
  ball(helmet,rubber,0,.002,-.05,.166,.152,.166);
  const visor=ball(helmet,0xb16824,0,.003,-.059,.161,.143,.165);
@@ -172,7 +185,7 @@ function astronaut(parent){
    #include <opaque_fragment>`);
  };
  for(const v of [.46,.49])band(kit,alloy,v,.165,.025,.157);
- const pack=group(kit,0,.232,.207);
+ const pack=group(kit,0,.224,.222);
  box(pack,shell,0,0,0,.32,.49,.18);
  box(pack,rubber,0,.023,.099,.28,.32,.022);
  box(pack,trim,0,.198,.101,.302,.058,.02);
@@ -214,6 +227,68 @@ function astronaut(parent){
   tubePath(kit,rubber,.018,[[s*.145,.579,.06],[s*.192,.433,.167],[s*.176,.148,.215],[s*.14,.11,.195]]);
   box(pack,alloy,s*.138,0,.113,.012,.448,.01);
  }
+
+ // The removable pressure garment follows each segment of the skeleton.
+ const seals=[];
+ const sealAt=parent=>{const p=group(parent);seals.push(p);return p};
+ const quilt=new T.MeshStandardMaterial({color:0xe6e1d3,roughness:.88,bumpMap:weave,bumpScale:.0016});
+ const gasket=new T.MeshStandardMaterial({color:0x505054,roughness:.85});
+ const port=(p,x,y,z,r,material)=>{
+  const o=mesh(p,new T.CylinderGeometry(r,r,.017,16),material,x,y,z);
+  o.rotation.x=Math.PI/2;
+ };
+ // Rear service hatch, high-pressure bottles and flexible return lines.
+ box(pack,gasket,0,-.183,.101,.262,.111,.022);
+ box(pack,quilt,0,-.18,.117,.24,.084,.022);
+ box(pack,trim,0,-.185,.131,.15,.014,.006);
+ box(pack,rubber,0,.259,0,.236,.028,.14);
+ tubePath(pack,alloy,.009,[[-.097,.24,.08],[-.086,.283,.08],[.086,.283,.08],[.097,.24,.08]]);
+ for(const s of [-1,1]){
+  const cylinder=group(pack,s*.161,-.005,.044);
+  profile(cylinder,alloy,[[-.206,.012],[-.189,.036],[-.16,.045],[.132,.045],[.16,.033],[.174,.015]]);
+  for(const yy of [-.118,.088])band(cylinder,rubber,yy,.047,.021);
+  band(cylinder,trim,.042,.046,.026);
+  band(cylinder,alloy,.189,.016,.034);
+  tubePath(kit,gasket,.018,[[s*.16,.033,.266],[s*.183,-.005,.215],[s*.205,.036,.088],[s*.187,.134,-.052],[s*.118,.167,-.154]]);
+  port(kit,s*.118,.167,-.16,.032,alloy);
+  port(kit,s*.118,.167,-.174,.022,s>0?trim:rubber);
+  const lamp=group(helmet,s*.139,.094,-.095);
+  box(lamp,rubber,0,0,0,.055,.048,.083);
+  port(lamp,0,0,-.045,.022,alloy);
+  ball(lamp,0xd1e8ff,0,0,-.055,.016,.016,.006,false);
+  tubePath(helmet,quilt,.009,[[s*.152,-.045,.062],[s*.115,.045,.128],[s*.073,.14,.088],[s*.049,.167,-.054],[s*.087,.124,-.141]]);
+  for(const yy of [-.21,.2])port(pack,s*.132,yy,.124,.007,rubber);
+ }
+ // Chest-mounted controls, recessed display, and tactile switches.
+ box(kit,shell,0,.321,-.145,.219,.153,.083);
+ box(kit,rubber,0,.343,-.189,.176,.066,.013);
+ box(kit,cyan,-.029,.342,-.198,.091,.014,.005,false);
+ for(let i=-1;i<=1;i++)port(kit,i*.06,.278,-.192,.016,i===1?trim:gasket);
+ for(const {s,arm,elbow,hand,leg,knee,foot} of joints){
+  const upper=sealAt(arm),wrist=sealAt(elbow),glove=sealAt(hand);
+  const thigh=sealAt(leg),shin=sealAt(knee),boot=sealAt(foot);
+  ball(upper,quilt,0,.001,0,.094,.1,.104);
+  band(upper,gasket,-.14,.079,.023,.082);
+  band(upper,shell,-.159,.078,.012,.08);
+  for(let i=0;i<5;i++){
+   const k=i*.013;
+   band(wrist,gasket,-.008-k,.061,.008,.066);
+   band(shin,gasket,-.022-k,.077,.009,.088);
+  }
+  band(wrist,alloy,-.229,.057,.032,.06);
+  band(wrist,trim,-.25,.056,.011,.058);
+  ball(glove,quilt,0,-.048,0,.041,.067,.053);
+  box(glove,alloy,s*.036,-.055,0,.012,.05,.058);
+  box(thigh,quilt,s*.08,-.225,.042,.066,.159,.128);
+  box(thigh,gasket,s*.086,-.191,.11,.053,.019,.008);
+  band(thigh,rubber,-.349,.078,.023,.087);
+  ball(shin,shell,0,-.048,-.068,.068,.098,.049);
+  band(shin,quilt,-.19,.079,.165,.09);
+  band(shin,alloy,-.32,.072,.028,.082);
+  profile(boot,quilt,[[-.049,.073,.15,-.052],[.005,.072,.145,-.05],[.048,.071,.104,-.023],[.108,.068,.079]]);
+  box(boot,gasket,0,-.026,.082,.119,.06,.035);
+  for(let i=0;i<6;i++)box(boot,rubber,0,-.091,.066-i*.047,.128,.012,.021);
+ }
  // Pressure seams, zipper, utility pockets and harness locks.
  tubePath(spine,rubber,.006,[[0,.07,-.113],[0,.225,-.12],[0,.33,-.139],[0,.447,-.101]]);
  box(spine,alloy,0,.38,-.131,.013,.036,.009);
@@ -229,6 +304,7 @@ function astronaut(parent){
  }
  box(spine,trim,0,.27,.139,.174,.044,.009);
  function equip(sealed){
+  for(const p of seals)p.visible=!!sealed;
   kit.visible=!!sealed;head.visible=!sealed;
   cloth.color.setHex(sealed?0xd4d3ca:0x586371);
   for(const l of joints){
@@ -238,7 +314,7 @@ function astronaut(parent){
  }
  const frost=frostLayer(g,cloth);
  let phase=0,stride=0;
- function pose(t,dt,speed,airborne,flightMode=false,thrust=0,recoil=0,side=0,fore=0){
+ function pose(t,dt,speed,airborne,flightMode=false,thrust=0,recoil=0){
   stride=flightMode?0:T.MathUtils.lerp(stride,Math.min(1,speed/8),1-Math.exp(-dt*15));
   phase=flightMode?0:phase+dt*(8+speed*.76);
   const swing=Math.sin(phase),lift=Math.cos(phase);
@@ -247,10 +323,8 @@ function astronaut(parent){
   spine.rotation.set(-.21*stride-.07*thrust,-.29*swing*stride,.04*stride*lift);
   neck.rotation.set(.13*stride+.035*Math.sin(t*3),.12*Math.sin(t*1.6)+.13*swing*stride,0);
   if(flightMode){
-   spine.rotation.x+=.48*fore-.6*recoil;
-   spine.rotation.z+=.46*side;
-   neck.rotation.x+=.9*recoil+.31*fore;
-   neck.rotation.z=.47*side;
+   spine.rotation.x-=.6*recoil;
+   neck.rotation.x+=.9*recoil;
   }
   for(const {s,leg,knee,foot,arm,elbow,hand} of joints){
    const f=s*swing*stride;
@@ -262,11 +336,10 @@ function astronaut(parent){
    elbow.rotation.x=flightMode?1.03:.31+stride*1.02+.18*f;
    hand.rotation.x=-.11;
    if(flightMode){
-    leg.rotation.z-=side*.52;
-    leg.rotation.x-=fore*.75+recoil*.9;
+    leg.rotation.x-=recoil*.9;
     knee.rotation.x+=recoil*1.35;
-    arm.rotation.z+=s*recoil*.7-side*.29;
-    arm.rotation.x-=fore*.57+recoil*1.12;
+    arm.rotation.z+=s*recoil*.7;
+    arm.rotation.x-=recoil*1.12;
     elbow.rotation.x-=.8*recoil;
     const frozen=frost.amount.value;
     leg.rotation.x=T.MathUtils.lerp(leg.rotation.x,.08,frozen);

@@ -62,7 +62,7 @@ function buildOrbit(){
  });
  flight={foreground,ship,dot,core,scraps};foreground.visible=false;
 }
-const RELEASE=2,SAFE_SPEED=4*1.08**2;
+const RELEASE=2,SAFE_SPEED=5.6,MAX_BURNS=40,FLIGHT_LIMIT=40;
 // Round guidance down so the displayed speed always permits a safe landing.
 const speedLabel=v=>(Math.floor(v*100)/100).toFixed(2).replace('.',',');
 const touchLabel=speedLabel(SAFE_SPEED),releaseLabel=speedLabel(Math.sqrt(SAFE_SPEED**2-3.24*RELEASE));
@@ -82,7 +82,7 @@ function ejectModule(){
   if(part.isPointLight)part.intensity=0;
  }
  f.cool=0;
- f.loose={pivot,vx:f.vx+3.3,vy:1.05-f.speed,vz:1.1-f.vz,age:0,rest:false};
+ f.loose={pivot,vx:3.3,vy:1.05-f.speed,vz:1.1,age:0,rest:false};
  tone(410,.13,65,.14,'triangle');tone(102,.26,38,.22);
 }
 function tumble(dt){
@@ -99,42 +99,20 @@ function tumble(dt){
  }
 }
 function launch(){
- Object.assign(flight,{alt:82000,speed:1380,fuel:36,cool:0,clock:0,warning:0,px:0,pz:0,vx:0,vz:0,mx:0,mz:0,leanX:0,leanZ:0,spinX:0,spinZ:0,recoil:0,kick:0});
+ Object.assign(flight,{alt:82000,speed:1380,fuel:MAX_BURNS,cool:0,clock:0,warning:0,px:0,pz:0,recoil:0,kick:0});
  flight.ice=1;rig.freeze(1);
  flight.foreground.visible=true;flight.foreground.add(pilot);pilot.position.set(0,0,0);jet.visible=true;
  $('flight').hidden=false;$('target').hidden=true;$('flash').style.boxShadow='none';
 }
-const directionKeys=['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','ArrowDown','ArrowUp'];
-window.addEventListener('keydown',e=>{
- if(state==='drop'&&directionKeys.includes(e.code))flight.mx=flight.mz=0;
-});
-function mouseDirection(e){
- if(state!=='drop'||look.drag||(e.buttons&2)||e.target!==renderer.domElement)return;
- const dx=e.clientX-innerWidth*.5,dz=innerHeight*.5-e.clientY;
- const r=Math.hypot(dx,dz),unit=Math.min(innerWidth,innerHeight);
- const scale=clamp((r/unit-.06)/.32,0,1)/Math.max(1,r);
- flight.mx=dx*scale;flight.mz=dz*scale;
-}
-window.addEventListener('pointermove',mouseDirection);
-function steering(){
- const held=i=>Number(keys.has(directionKeys[i])||keys.has(directionKeys[i+4]));
- const a=held(1)-held(0),b=held(3)-held(2);
- const r=Math.hypot(a,b);
- if(directionKeys.some(k=>keys.has(k)))return [a/(r||1),b/(r||1)];
- return [flight.mx,flight.mz]
-}
 function brake(){
  if(state!=='drop'||flight.loose||flight.cool>0||!flight.fuel)return;
  const f=flight;
- const [a,b]=steering(),tilt=.43*Math.hypot(a,b);
- const impulse=Math.max(3.2,.18*aim(f.alt));
- // Main engine brakes the accelerated descent. Lateral jets run on the
- // player's clock, so a correction remains controllable at orbital speed.
- f.speed-=impulse*Math.cos(tilt);
- const side=.54+.48/(1+f.alt/180);
- f.vx+=a*side;f.vz+=b*side;
- f.spinX+=a*4.9;f.spinZ+=b*4.9;f.kick+=3.8;
- f.cool=.2;f.fuel--;
+ // Limit a late tap to the lower edge of the safe band, never reverse thrust.
+ const guide=aim(f.alt);
+ if(f.speed<=guide*.73)return;
+ f.speed=Math.max(guide*.73,f.speed-Math.max(4,.22*guide));
+ f.kick+=3.8;
+ f.cool=.16;f.fuel--;
  rig.shed(f.ice);
  tone(175,.19,32,.16,'triangle');tone(78,.27,24,.13);
 }
@@ -145,34 +123,26 @@ function releasePilot(){
 function crash(reason){
  state='dead';keys.clear();tone(108,.9,21,.34,'triangle');
  dialog('Пиркс / Срыв посадки',reason,
- 'Скорость '+flight.speed.toFixed(1)+' м/с · Осталось импульсов '+flight.fuel+'<br><br>Боковой снос гаси встречным импульсом. Оранжевый маркер должен остаться внутри площадки. Следи за голубой зоной торможения. Модуль отлетает на 2 м. К этому моменту снизь суммарную скорость до '+releaseLabel+' м/с, чтобы коснуться грунта на скорости до '+touchLabel+' м/с. На спуск есть 32 секунды.',
+ 'Скорость '+flight.speed.toFixed(1)+' м/с · Осталось импульсов '+flight.fuel+'<br><br>Пробел или клик тормозит строго по вертикали. Следи за голубой зоной торможения. Модуль отлетает на 2 м. К этому моменту снизь скорость до '+releaseLabel+' м/с, чтобы коснуться грунта на скорости до '+touchLabel+' м/с. На спуск есть 40 секунд.',
  'ЕЩЁ РАЗ ↵',()=>begin())
 }
-function landingZone(){
- const f=flight;
- return Math.abs(f.px)<=20&&f.pz>=-14&&f.pz<=12&&
-  !rocks.some(([a,b,r])=>Math.hypot(f.px-a,f.pz-b)<r+.4)
-}
 function momentum(dt){
- const f=flight,[a,b]=f.loose?[0,0]:steering();
- // A damped angular response lets the rig overshoot the requested bank.
+ const f=flight;
  const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
  for(let i=0;i<steps;i++){
-  f.spinX+=((.23*a-f.leanX)*135-14*f.spinX)*h;
-  f.spinZ+=((.23*b-f.leanZ)*135-14*f.spinZ)*h;
   f.kick+=(-160*f.recoil-15*f.kick)*h;
-  f.leanX+=f.spinX*h;f.leanZ+=f.spinZ*h;f.recoil+=f.kick*h;
+  f.recoil+=f.kick*h;
  }
- f.px+=f.vx*dt;f.pz+=f.vz*dt;
 }
 function descend(dt){
  const f=flight;
  f.cool=Math.max(0,f.cool-dt);f.clock+=dt;
- const iceGoal=Math.max(0,1-(36-f.fuel)/20);
+ const iceGoal=Math.max(0,1-(MAX_BURNS-f.fuel)/20);
  f.ice=T.MathUtils.lerp(f.ice,iceGoal,1-Math.exp(-dt*15));
  // Time compression eases off on final approach. Integrate the final partial
  // step exactly so landing speed is independent of the display frame rate.
- const step=dt*Math.min(9,1+.055*Math.sqrt(f.alt));
+ const approach=f.loose?1:.45+.55*Math.min(1,f.alt/100);
+ const step=dt*approach*Math.min(9,1+.055*Math.sqrt(f.alt));
  const fall=f.speed*step+.81*step*step;
  const active=fall>=f.alt?dt*(Math.sqrt(f.speed*f.speed+3.24*f.alt)-f.speed)/(1.62*step):dt;
  if(!f.loose&&f.alt-fall<=RELEASE){
@@ -194,11 +164,9 @@ function descend(dt){
  f.ice=Math.min(f.ice,clamp((f.alt-100)/400,0,1));
  if(f.ice<.002)f.ice=0;
  rig.freeze(f.ice);
- if(f.clock>32&&!f.loose){crash('Ресурс модуля исчерпан');return}
+ if(f.clock>FLIGHT_LIMIT&&!f.loose){crash('Ресурс модуля исчерпан');return}
  if(!f.alt){
-  f.speed=Math.hypot(f.speed,f.vx,f.vz);
   if(f.speed>SAFE_SPEED){crash('Жёсткая посадка');return}
-  if(!landingZone()){crash('Мимо площадки');return}
   x=f.px;z=f.pz;f.impact=f.speed/SAFE_SPEED;
   rig.freeze(0);releasePilot();state='play';shake=.48;time=0;elapsed=f.clock;
   burst(x,ground(x,z)+.1,z,135,12,0xcac1b2);tone(120,.81,23,.32,'triangle');
@@ -206,7 +174,7 @@ function descend(dt){
  }
 }
 window.addEventListener('pointerdown',e=>{
- if(e.button===0&&!look.drag&&e.target===renderer?.domElement){mouseDirection(e);brake()}
+ if(e.button===0&&!look.drag&&e.target===renderer?.domElement){brake()}
 });
 function flightHud(){
  const {alt,speed,clock,cool,fuel}=flight,ratio=speed/aim(alt);
@@ -214,25 +182,15 @@ function flightHud(){
  const color=hot?'#ff753f':slow?'#ffce87':'#79e5fa';
  $('stats').innerHTML='Высота<br><strong>'+(alt>=1000?(alt/1000).toFixed(2)+' км':alt.toFixed(1)+' м')+'</strong><br><br>Скорость ↓<br><strong style="color:'+color+'">'+speed.toFixed(1)+' м/с</strong>';
  $('mission').innerHTML='<span class="accent">'+(clock<2?'Отделение':alt>1000?'Орбитальный спуск':alt>50?'Сближение':'Посадка')+'</span><br>Сброс на 2 м · Касание ≤ '+touchLabel+' м/с';
- $('tips').innerHTML='WASD / МЫШЬ · НАПРАВЛЕНИЕ &nbsp; &nbsp; ПРОБЕЛ / КЛИК · ИМПУЛЬС &nbsp; ПКМ · ОБЗОР';
- const f=flight,[a,b]=steering(),pad=$('pad');
- const inside=landingZone(),v=Math.hypot(f.vx,f.vz);
- const cx=clamp(f.px*3,-68,68),cz=clamp(-f.pz*3,-45,45);
- $('offset').style.transform='translate('+cx+'px,'+cz+'px)';
- $('vector').style.transform='translate('+a*27+'px,'+(-b*27)+'px)';
- $('drift').style.transform='rotate('+Math.atan2(-f.vz,f.vx)+'rad)';
- $('drift').style.width=Math.min(45,v*14)+'px';
- pad.style.borderColor=inside?'#ffffff88':'#ff5429';
- $('motion').textContent='Снос '+v.toFixed(1)+' м/с';
- $('zone').textContent=inside?'Площадка':'К центру '+(f.px>1?'←':f.px< -1?'→':'')+(f.pz>1?'↓':f.pz< -1?'↑':'');
- $('zone').style.color=inside?'#f4f4f4':'#ff7945';
- if(alt<20)$('mission').innerHTML=(f.loose?'Модуль отделён':'До сброса '+(alt-RELEASE).toFixed(1)+' м')+'<br>'+(inside?'Скорость '+Math.hypot(speed,v).toFixed(2)+' / '+(f.loose?touchLabel:releaseLabel)+' м/с':'Вне площадки');
+ $('tips').textContent='Пробел / клик · Торможение     ПКМ · Обзор';
+ const f=flight;
+ if(alt<20)$('mission').innerHTML=(f.loose?'Модуль отделён':'До сброса '+(alt-RELEASE).toFixed(1)+' м')+'<br>Скорость '+speed.toFixed(2)+' / '+(f.loose?touchLabel:releaseLabel)+' м/с';
  $('flight').style.setProperty('--pos',clamp((ratio-.25)*70,0,100)+'%');
  $('cue').style.color=color;
  $('cue').textContent=!fuel?'Бак пуст':hot?'Тормози':slow?'Жди':cool>.04?'Импульс':'В норме';
- $('reserve').textContent='Импульсы '+fuel+' / 36';
- $('battery').textContent=(32-clock).toFixed(1)+' с';
- $('battery').style.color=clock>27?'#ff723e':'white';
+ $('reserve').textContent='Импульсы '+fuel+' / '+MAX_BURNS;
+ $('battery').textContent=(FLIGHT_LIMIT-clock).toFixed(1)+' с';
+ $('battery').style.color=clock>FLIGHT_LIMIT-5?'#ff723e':'white';
  $('flash').style.boxShadow='inset 0 0 12vw rgba(255,87,28,'+clamp((ratio-1.08)*.72,0,.45)+')';
  if(f.loose){
   $('cue').textContent='Свободное падение';$('cue').style.color='#9be9ff';
@@ -250,27 +208,17 @@ function drawFlight(dt){
  const dist=5.1+480*Math.pow(alt/82000,.77)-5.9*close;
  const fire=clamp(cool*6,0,1);
  const pitch=.18+.67*smooth(10,95)-.71*high-.56*close;
- const roll=.19*high-.11*wide;
- const lateral=-.27*smooth(0,1500)+.27*high;
  const focus=1.25+.18*close,range=dist*Math.cos(pitch);
  // The flight path and the ground game share the same origin and camera.
- const drift=alt*smooth(0,45);
  const f=flight;
- foreground.position.set(f.px-.14*drift,ground(f.px,f.pz)+alt,.79*drift-f.pz);
+ foreground.position.set(f.px,ground(f.px,f.pz)+alt,-f.pz);
  cam.near=.12+dist*.025;cam.fov=63-9*wide;cam.updateProjectionMatrix();
- cam.position.set(range*Math.sin(lateral),focus+dist*Math.sin(pitch)+.67*(1-wide)*(1-close),range*Math.cos(lateral)).add(foreground.position);
- cam.lookAt(new T.Vector3(fire*.028*Math.sin(clock*230)+.2*f.leanX,focus-.51*f.recoil,-4.1*(1-smooth(0,55))-.2*f.leanZ).add(foreground.position));
- cam.rotateZ(roll);orbitFlight(dt,cam,foreground.position);cam.updateMatrixWorld();
- const yaw=2.84*smooth(22,110)-.27*smooth(0,1500);
- pilot.rotation.set(-.21*wide+.08*fire,yaw+.06*Math.sin(clock*2),-.4*high);
- // Tilt in world axes independent of the pilot's turn towards the camera.
- const settle=smooth(0,2);
- pilot.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(-f.leanZ*settle,0,-f.leanX*settle)));
- pilot.position.set(0,.94,0).applyQuaternion(pilot.quaternion).multiplyScalar(-1);
- pilot.position.y+=.94+f.recoil*settle;
- const side=f.leanX*Math.cos(yaw)+f.leanZ*Math.sin(yaw);
- const fore=f.leanZ*Math.cos(yaw)-f.leanX*Math.sin(yaw);
- rig.pose(clock,0,0,true,true,fire,f.recoil,side,fore);
+ cam.position.set(0,focus+dist*Math.sin(pitch)+.67*(1-wide)*(1-close),range).add(foreground.position);
+ cam.lookAt(new T.Vector3(0,focus-.51*f.recoil,-4.1*(1-smooth(0,55))).add(foreground.position));
+ orbitFlight(dt,cam,foreground.position);cam.updateMatrixWorld();
+ pilot.rotation.set(0,0,0);
+ pilot.position.set(0,f.recoil*smooth(0,2),0);
+ rig.pose(clock,0,0,true,true,fire,f.recoil);
  if(f.loose)rig.brace(.22*(1-smooth(0,2)));
  rig.shards(clock);
  for(const part of jet.children){

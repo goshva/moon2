@@ -26,23 +26,25 @@ function updateMinimap(dt) {
   if(!navVisible)return;
   const pump=closestPump();
   const goal=below?{a:drill.a,b:drill.b+26,name:'Клапан'}:
-    stage===8?pump:stage===9?drill:sites[stage];
+    stage===8?pump:stage===9?drill:surfaceGoal();
   const target=route&&stage<8?pump:goal;
   const px=x,pz=z;
   const dist=s=>Math.hypot(s.a-px,s.b-pz);
-  const row=(s,label)=>label+'<span>'+Math.ceil(dist(s))+' м · '+direction(s)+'</span>';
+  const remaining=s=>Math.ceil(Math.max(0,dist(s)-(s.radius||0)));
+  const row=(s,label)=>label+'<span>'+(s===survey&&!remaining(s)?'В зоне · E':remaining(s)+' м · '+direction(s))+'</span>';
   $('navGoal').hidden=stage===8;
   $('navGoal').innerHTML=row(goal,goal.name);
   $('navPump').hidden=below||!stage;
   $('navPump').innerHTML=row(pump,'O₂ · '+pump.name);
   if($('radarWrap').hidden)return;
-  const range=below?36:Math.max(120,Math.ceil(dist(target)*1.08/40)*40);
+  const extent=stage<7?Math.max(dist(target),dist(survey)+survey.radius):dist(target);
+  const range=below?36:Math.max(stage===4?48:120,Math.ceil(extent*1.08/16)*16);
   const seconds=Math.max(0,air);
   $('radarRange').textContent=Math.ceil(range)+' M';
   $('radarMode').textContent=below?'CAVE':'WALK';
   $('radarAlt').textContent=Math.round(below?-cave.depth:y);
-  $('radarNear').textContent=target===pump?'O₂':below?'VALVE':stage>=7?'LIFT':stage>=4?'ABC'[stage-4]:'SITE';
-  $('radarDist').textContent=Math.ceil(dist(target));
+  $('radarNear').textContent=target===pump?'O₂':below?'VALVE':stage>=7?'LIFT':stage>=4?'ZONE':stage?'BOX':'SITE';
+  $('radarDist').textContent=remaining(target);
   $('radarO2').textContent=Math.round(seconds*100/(stage?capacity():13));
   $('radarTime').textContent=[Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
   if(mmSize!==minimapCanvas.clientWidth||minimapCanvas.width!==Math.floor(mmSize*mmDpr))resizeMinimap();
@@ -180,8 +182,28 @@ function updateMinimap(dt) {
     const p=project(s.a,s.b);
     if(p.inside)drawCross(p.x,p.y,color,size);
   }
+  if(stage<7){
+    const p=project(survey.a,survey.b),r=survey.radius*R_PX/range;
+    mmCtx.save();
+    mmCtx.beginPath();mmCtx.arc(p.x,p.y,r,0,tau);
+    mmCtx.fillStyle='rgba(34,224,220,.25)';mmCtx.fill();
+    mmCtx.clip();
+    mmCtx.strokeStyle='rgba(92,255,255,.36)';mmCtx.lineWidth=1;
+    mmCtx.beginPath();
+    for(let i=-2*r;i<2*r;i+=6){
+      mmCtx.moveTo(p.x+i-r,p.y+r);mmCtx.lineTo(p.x+i+r,p.y-r)
+    }
+    mmCtx.stroke();mmCtx.restore();
+    mmCtx.save();mmCtx.beginPath();mmCtx.arc(p.x,p.y,r,0,tau);
+    mmCtx.strokeStyle='#65fff6';mmCtx.lineWidth=1.6;mmCtx.setLineDash([5,3]);mmCtx.stroke();mmCtx.restore();
+    for(const crate of sites.slice(1))if(!crate.taken&&crate!==target)mark(crate,'#ff9944',2);
+  }
   if(!below&&stage)for(const d of depots)mark(d,'#639fff',2.5);
-  if(!below&&stage<7)for(let i=stage+1;i<7;i++)mark(sites[i],'#db5252',1.7);
+  // Fixed player chevron, the map turns with the camera.
+  mmCtx.beginPath();mmCtx.moveTo(cx,cy-7);mmCtx.lineTo(cx+5,cy+5);
+  mmCtx.lineTo(cx,cy+3);mmCtx.lineTo(cx-5,cy+5);mmCtx.closePath();
+  mmCtx.fillStyle='white';mmCtx.fill();
+  if(target===survey)return;
   mark(target,target===pump?'#74b9ff':'#ff4242',4);
   const selected=project(target.a,target.b);
   mmCtx.strokeStyle='white';mmCtx.lineWidth=1.3;

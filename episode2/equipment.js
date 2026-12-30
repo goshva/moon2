@@ -36,7 +36,7 @@ function buildEquipment(){
   g.add(sign);sign.position.y=2.85;sign.scale.set(2.2,1.03,1);
   return {a,b,name,g,...fitStation(g)}
  });
- const a=sites[4].a,b=sites[4].b,g=group(scene,a,ground(a,b),-b);
+ const g=group(scene);
  hoop(g,3.15,orange);
  for(const side of [-1,1]){
   box(g,dark,side*.8,.18,0,.55,.35,2.2);
@@ -57,12 +57,13 @@ function buildEquipment(){
   for(let i=0;i<12;i++)box(g,white,s*.685,.56+i*.2,.136,.11,.022,.021);
  }
  panel(g,0,3.38,.36,1.56,.39,'DRILL / 18 m');
- drill={a,b,name:'Буровая',g,motor,bit};
- sites.push(drill)
+ drill={name:'Буровая',g,motor,bit};
+ drill.g.visible=false;
 }
 function resetEquipment(){
  route=atPump=false;nextDust=0;
  for(const p of depots)p.g.visible=stage>0;
+ drill.g.visible=false;drill.g.scale.y=1;
  drill.motor.position.y=2.66;drill.bit.rotation.y=0;
 }
 function pump(){
@@ -106,7 +107,7 @@ function bore(dt,near){
  $('scan').hidden=false;
  const depth=(scan*18).toFixed(1);
  $('scan').innerHTML=(active?'Бурение':'Удерживай F · Бурить')+' · '+depth+' / 18 м'+
- '<br><span style="font-size:11px">МАЯК '+cave.code+' · '+(active?'360 ОБ/МИН · ПОДАЧА 3,6 М/С':'ПРИВОД ОСТАНОВЛЕН')+'</span>'+
+ '<br><span style="font-size:11px">ШНЕК · '+(active?'360 ОБ/МИН · ПОДАЧА 3,6 М/С':'ПРИВОД ОСТАНОВЛЕН')+'</span>'+
  '<svg viewBox="0 0 360 70"><path fill="#485158" stroke="none" d="M0 5H360V65H0Z"/><path fill="#031115" d="M36 58Q100 44 179 53T334 51L316 68H43Z"/><path stroke="#ff8347" stroke-width="6" d="M180 0V'+(5+51*scan)+'"/></svg>';
  if(scan>=1)openBore()
 }

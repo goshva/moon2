@@ -26,7 +26,7 @@ function tubePath(parent,mat,r,points){
 const faceMap=new T.TextureLoader().load(portrait);faceMap.colorSpace=T.SRGBColorSpace;
 function pilotHead(parent){
  const skin=new T.MeshStandardMaterial({color:0xb97855,roughness:.79});
- const hair=new T.MeshStandardMaterial({color:0x2d211b,roughness:.99});
+ const hair=new T.MeshStandardMaterial({color:0x49332a,roughness:.77,vertexColors:true,side:T.DoubleSide});
  const head=group(parent);
  const rows=[];
  for(let i=0;i<=64;i++){
@@ -45,25 +45,39 @@ function pilotHead(parent){
     +.029*lobe(0,.094,.038,.105);
   z-=front*shape;
   if(t<.25)z-=.063*(1-t*4);
-  if(t>.72){x*=1-.14*(t-.72)/.28;z*=1-.13*(t-.72)/.28}
+  if(t>.72){
+   const taper=Math.sqrt(1-((t-.72)/.28)**2);
+   x*=taper;z=.016+(z-.016)*taper
+  }
   const u=.50-x/.255;
   return [x,z,front>0?u:.50-Math.sign(x)*.246,.039+.958*t]
  });
- // Short hair follows the hairline, temples and occipital contour.
- const crown=new T.SphereGeometry(1,56,30);
- const pos=crown.attributes.position;
+ // Swept locks share one continuous scalp mesh, including the nape.
+ const crown=new T.SphereGeometry(1,240,64),pos=crown.attributes.position;
+ const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
  for(let i=0;i<pos.count;i++){
   const a=Math.atan2(pos.getX(i),-pos.getZ(i)),f=Math.cos(a);
-  const edge=1.92-1.08*f+.095*Math.cos(4*a)+.019*Math.sin(43*a);
-  const b=Math.acos(clamp(pos.getY(i),-1,1))/Math.PI*edge;
-  const fuzz=1+.009*Math.sin(173*a+b*99);
-  pos.setXYZ(i,.088*Math.sin(a)*Math.sin(b)*fuzz,.127+.116*Math.cos(b),.016-.114*Math.cos(a)*Math.sin(b)*fuzz);
+  const u=Math.acos(clamp(pos.getY(i),-1,1))/Math.PI;
+  const edge=1.76-.66*f-.07*Math.cos(4*a)+.012*Math.sin(13*a)+.015*Math.sin(47*a);
+  const b=u*edge,front=Math.max(0,f);
+  const flow=a+.42*Math.cos(b)+.1*Math.sin(3*b+2*a);
+  const locks=.52*Math.sin(41*flow+Math.sin(11*a))+.32*Math.sin(73*flow+3)+.16*Math.sin(98*flow);
+  const lift=(.013*front*(1-u*u)+locks*.003)*Math.sin(b);
+  const r=Math.sin(b)*(1+lift*5);
+  pos.setXYZ(i,.094*Math.sin(a)*r-.009*(1-u),.122+.129*Math.cos(b)+lift,.016-.122*f*r);
+  const light=.84+.21*locks+.12*Math.sin(102*flow)+.1*Math.cos(b);
+  colors.setXYZ(i,light,light,light)
  }
- crown.computeVertexNormals();mesh(head,crown,hair,0,0,0);
+ crown.setAttribute('color',colors);crown.computeVertexNormals();mesh(head,crown,hair,0,0,0);
+ const comm=new T.MeshStandardMaterial({color:0x30363b,metalness:.37,roughness:.48});
+ tubePath(head,comm,.0025,[[.094,.098,.01],[.094,.072,-.045],[.07,.043,-.092],[.038,.047,-.106]]);
+ ball(head,comm,.036,.047,-.106,.013,.006,.007);
  for(const side of [-1,1]){
+  ball(head,comm,side*.094,.105,.004,.009,.021,.017);
+  ball(head,0xb36a38,side*.102,.105,.004,.002,.013,.01);
   const ear=ball(head,skin,side*.08,.101,.009,.014,.03,.019);ear.rotation.x=.24;
   ball(head,0x854c39,side*.091,.104,.007,.004,.018,.011);
-  tubePath(head,0x23252a,.005,[[side*.086,.115,.027],[side*.094,.134,.006],[side*.094,.105,-.011],[side*.074,.064,-.075]]);
+  tubePath(head,0x23252a,.005,[[side*.086,.115,.027],[side*.094,.134,.006],[side*.094,.105,-.011],[side*.061,.065,.063]]);
  }
  return head
 }
@@ -170,6 +184,24 @@ function astronaut(parent){
  const neck=group(spine,0,.51,-.015);
  ball(neck,0xb67c5c,0,-.013,.018,.065,.09,.068);
  const head=pilotHead(neck);
+ // Flight harness, bio-monitor and cooling lines stowed under the pressure shell.
+ const liner=group(spine);
+ for(const side of [-1,1]){
+  tubePath(liner,alloy,.004,[[side*.075,.453,.085],[side*.091,.37,.123],[side*.082,.22,.11],[side*.059,.07,.111]]);
+  tubePath(liner,trim,.006,[[side*.15,.41,.069],[side*.113,.35,.12],[side*.107,.16,.098],[side*.11,.068,.084]]);
+  box(liner,rubber,side*.107,.12,.112,.046,.078,.024);
+  box(liner,alloy,side*.107,.13,.129,.034,.027,.009);
+  for(let i=0;i<3;i++)box(liner,trim,side*.107,.109-.008*i,.128,.021,.003,.006);
+ }
+ tubePath(liner,rubber,.008,[[0,.46,-.09],[0,.32,-.138],[0,.18,-.116],[0,.04,-.118]]);
+ box(liner,rubber,0,.33,.138,.134,.155,.029);
+ box(liner,alloy,0,.335,.154,.113,.121,.009);
+ box(liner,rubber,0,.345,.16,.099,.075,.007);
+ for(let i=0;i<6;i++)box(liner,i===5?trim:cyan,.014*i-.035,.342,.165,.009,.018+.022*Math.sin(i)**2,.004,false);
+ for(let i=0;i<4;i++)box(liner,rubber,0,.28-.022*i,.122,.102,.017,.024);
+ box(liner,alloy,.071,.32,-.143,.09,.062,.015);
+ box(liner,trim,.071,.335,-.153,.076,.012,.006);
+ for(let i=0;i<4;i++)box(liner,rubber,.045+.017*i,.309,-.153,.011,.014,.006);
  band(spine,rubber,.476,.102,.057,.105);
  const kit=group(spine);
  const helmet=group(kit,0,.646,-.012);
@@ -305,7 +337,7 @@ function astronaut(parent){
  box(spine,trim,0,.27,.139,.174,.044,.009);
  function equip(sealed){
   for(const p of seals)p.visible=!!sealed;
-  kit.visible=!!sealed;head.visible=!sealed;
+  kit.visible=!!sealed;head.visible=liner.visible=!sealed;
   cloth.color.setHex(sealed?0xd4d3ca:0x586371);
   for(const l of joints){
    l.arm.scale.set(sealed?1.19:1,1,sealed?1.19:1);

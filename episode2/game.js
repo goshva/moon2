@@ -23,7 +23,7 @@ $('sound').onclick=()=>{
 };
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('help').onclick=()=>dialog('Пиркс / 02','Управление',
- '<b>Спуск · Пробел или клик</b> — один тормозной импульс. Тяга всегда направлена вверх. Нажимай, когда появится «Тормози». Запас — 40 импульсов на 40 секунд. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>E</b> — удерживать при сканировании<br><b>F</b> — удерживать у буровой у маяка с полостью<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>M</b> — после посадки радар и навигация. Красный крест — цель, синий — станция O₂.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к оранжевому ромбу, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
+ '<b>Спуск · Пробел или клик</b> — один тормозной импульс. Тяга всегда направлена вверх. Нажимай, когда появится «Тормози». Запас — 40 импульсов на 40 секунд. На высоте 2 м модуль отделится. К этому моменту снизь скорость до '+releaseLabel+' м/с. Предел при касании — '+touchLabel+' м/с.<br><br><b>WASD или стрелки</b> — движение<br><b>Shift</b> — спринт &nbsp; · &nbsp; <b>Пробел</b> — прыжок<br><b>Ящики</b> — собери раму, привод и шнек в любом порядке.<br><b>E</b> — удерживай в бирюзовой области радара, чтобы найти полость и развернуть буровую.<br><b>F</b> — удерживай рядом с буровой.<br><b>После бурения</b> — встань в зелёный круг любой станции O₂ для автоматической выдачи двух баллонов. До бурения их можно взять там же клавишей E. Удерживай E у подъёмника, затем у клапана внизу.<br><b>M</b> — после посадки радар и навигация. Красный крест — цель, синий — станция O₂.<br><b>Q</b> — маршрут к ближайшей станции O₂ и обратно. В зелёном круге баллон наполняется автоматически.<br><b>Мышь</b> — обзор, в полёте удерживай ПКМ. На земле клик закрепляет курсор, R возвращает вид по маршруту.<br><b>Esc</b> — пауза<br><br>После посадки у тебя 13 секунд до потери сознания. Беги к метке принтера, перепрыгивай валуны и уходи из красных кругов. Принтер и ящики срабатывают при приближении.','ПОНЯТНО',()=>{},false);
 function menu(){
  resetVision();state='menu';keys.clear();$('menu').hidden=false;$('veil').hidden=$('hud').hidden=$('pause').hidden=true;
 }
@@ -52,7 +52,16 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys.delete(e.code);
 let seed=1972;
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-const siteLayout=[[0,83,'3D-скафандр'],[-13,110,'Антенна'],[14,146,'Элемент питания'],[-10,180,'Блок радара'],[11,215,'Профиль A'],[-12,249,'Профиль B'],[0,287,'Профиль C']], pumpLayout=[[0,83,'Принтер'],[6,146,'Склад'],[2,215,'Маяк A'],[-3,249,'Маяк B'],[-8,279,'Резерв у кратера']];
+const siteLayout=[[0,83,'3D-скафандр'],[-13,110,'Рама'],[14,146,'Привод'],[-10,180,'Шнек']];
+const borePads=[[11,215],[-12,249],[0,287]];
+const pumpLayout=[[0,83,'Принтер'],[6,146,'Склад'],[2,215,'Гребень'],[-3,249,'Плато'],[-8,279,'Резерв у кратера']];
+const survey={a:0,b:0,radius:18,name:'Зона бурения'};
+function surfaceGoal(){
+ if(!stage)return sites[0];
+ if(stage===4)return survey;
+ if(stage===7)return drill;
+ return sites.slice(1).filter(s=>!s.taken).reduce((a,b)=>distanceTo(a)<distanceTo(b)?a:b)
+}
 let heightAt;
 function ground(a,b){return heightAt(a,-b)}
 const boxGeo=new T.BoxGeometry(),ballGeo=new T.SphereGeometry(1,24,16);
@@ -82,7 +91,7 @@ function landscape(){
  flare=group(scene);glow(flare,0xffbb78,170,.55);glow(flare,0xffecbf,46);
  glow(flare,0xffc692,80,.72).scale.set(155,2,1);
  ball(flare,0xffffff,0,0,0,3.8,3.8,3.8,false).material.fog=false;
- dust=glow(scene,0xded7c7,11,.4);
+ dust=lunarDust();
 
  const stone=new T.DodecahedronGeometry(1,0),dummy=new T.Object3D();
  const gravel=new T.InstancedMesh(stone,new T.MeshStandardMaterial({flatShading:true}),6800);
@@ -97,7 +106,7 @@ function landscape(){
  rocks=[[0,17,2.1],[-2,40,2],[1,62,2.3],[5,65,1.9]];
  for(let i=0;i<84;i++){
   let a=rand()*42-21,b=rand()*279+4;
-  if((b<81&&Math.abs(a)<6)||sites.concat(depots).some(s=>Math.hypot(a-s.a,b-s.b)<5))continue;
+  if((b<81&&Math.abs(a)<6)||borePads.some(([u,v])=>Math.hypot(u-a,v-b)<5)||sites.concat(depots).some(s=>Math.hypot(a-s.a,b-s.b)<5))continue;
   rocks.push([a,b,rand()*1.7+.65]);
  }
  for(const [a,b,r] of rocks){
@@ -160,7 +169,7 @@ function setup(){
  shadow.shadow.mapSize.set(2048,2048);shadow.shadow.normalBias=.035;scene.add(shadow,shadow.target);
  heightAt=lunarSurface();
  sites=siteLayout.map(([a,b,name],i)=>{
-  const g=group(scene,a,ground(a,b),-b),color=i<4?orange:cyan;
+  const g=group(scene,a,ground(a,b),-b),color=orange;
   hoop(g,2.6,color);box(g,dark,0,.15,0,2.5,.35,1.7);
   if(!i){
    const suit=astronaut(g);suit.g.position.y=.35;suit.g.rotation.y=Math.PI;
@@ -168,11 +177,11 @@ function setup(){
     box(g,white,side*1.14,1.6,0,.24,3,.6);box(g,orange,side*1.14,1.6,.32,.12,2.8,.05,false);
    }
    box(g,white,0,3,0,2.6,.28,.7);
-  }else if(i<4){
+  }else{
    box(g,orange,0,.6,0,1.45,.78,1);box(g,white,0,1,0,1.55,.12,1.08);
    for(const s of [-1,1])box(g,dark,s*.48,.69,0,.14,.82,1.1);
-  }else{
-   box(g,white,0,1,0,.17,2,.17);ball(g,cyan,0,2,0,.22,.22,.22,false);fitBeacon(g,'ABC'[i-4]);
+   panel(g,0,.66,.513,.78,.26,['','01 FRAME','02 DRIVE','03 AUGER'][i]);
+   for(const side of [-1,1])box(g,0x939ca5,side*.73,.72,0,.07,.095,.48);
   }
   return {a,b,name,g};
  });
@@ -225,7 +234,7 @@ function say(message,duration=2){
  $('toast').textContent=message;notice=time+duration
 }
 function begin(checkpoint=false,retry=false){
- if(!checkpoint&&!retry)locateCave(4+Math.floor(Math.random()*3));
+ if(!checkpoint&&!retry)locateCave(Math.floor(Math.random()*borePads.length));
  resetModule();resetVision();navVisible=true;
  $('radarWrap').hidden=$('navigation').hidden=true;
  keys.clear();state=checkpoint?'play':'drop';stage=checkpoint?1:0;
@@ -234,8 +243,8 @@ function begin(checkpoint=false,retry=false){
  $('scan').hidden=$('toast').hidden=true;
  for(const p of particles)p.life=0;
  impacts.forEach((p,i)=>{p.wait=i*.82+.32;p.o.visible=p.m.visible=false});
- sites.forEach((s,i)=>s.g.visible=i>=stage&&i<7);
- resetEquipment();resetCave();resetLook();radarSmoothedAngle=0;ring.visible=false;equip();releasePilot();dust.visible=false;
+ sites.forEach((s,i)=>{s.taken=i<stage;s.g.visible=!s.taken});
+ resetEquipment();resetCave();resetLook();radarSmoothedAngle=0;ring.visible=false;equip();releasePilot();dust.reset();
  for(const p of particles)p.o.visible=false;
  if(!checkpoint){launch();tone(190,1.8,28,.26,'triangle')}
 }
@@ -257,7 +266,7 @@ function finish(won){
  state=won?'won':'dead';keys.clear();tone(won?360:190,1,won?1050:29,.16);
  if(won){
   dialog('Пиркс / Сеанс завершён','Убежище готово',
-   '<svg viewBox="0 0 400 105" style="width:100%;height:auto;background:#111b23;margin-bottom:16px;stroke:none"><path fill="#64717a" d="M0 12L75 5 103 11 109 69 151 73 170 12 244 9 328 13 400 6V105H0Z"/><path fill="#10232f" stroke="#77eaff" d="M151 73Q185 51 228 57T341 54L323 79Q221 86 151 73Z"/><g fill="white" font-size="12"><text x="202" y="34">БАЗАЛЬТ</text><text x="210" y="73">ХОД ≈ 45 М</text></g></svg>Полость заполнена воздухом на 100 %. Шлюз герметичен. Под маяком '+cave.code+' прослеживается ход длиной около 45 м. Координаты переданы экипажу.<br><br>Собрано 3 из 3 модулей · Время '+Math.ceil(elapsed)+' с<br><br>Это игровая реконструкция. <a target="_blank" rel="noopener" href="https://doi.org/10.1038/s41550-024-02302-y">Исследование Mini-RF (2024)</a> указывает на возможный проход длиной в десятки метров. Его точная форма неизвестна.','НОВАЯ ВЫСАДКА',()=>begin())
+   '<svg viewBox="0 0 400 105" style="width:100%;height:auto;background:#111b23;margin-bottom:16px;stroke:none"><path fill="#64717a" d="M0 12L75 5 103 11 109 69 151 73 170 12 244 9 328 13 400 6V105H0Z"/><path fill="#10232f" stroke="#77eaff" d="M151 73Q185 51 228 57T341 54L323 79Q221 86 151 73Z"/><g fill="white" font-size="12"><text x="202" y="34">БАЗАЛЬТ</text><text x="210" y="73">ХОД ≈ 45 М</text></g></svg>Полость заполнена воздухом на 100 %. Шлюз герметичен. Под скважиной прослеживается ход длиной около 45 м. Координаты переданы экипажу.<br><br>Буровая собрана из 3 модулей · Время '+Math.ceil(elapsed)+' с<br><br>Это игровая реконструкция. <a target="_blank" rel="noopener" href="https://doi.org/10.1038/s41550-024-02302-y">Исследование Mini-RF (2024)</a> указывает на возможный проход длиной в десятки метров. Его точная форма неизвестна.','НОВАЯ ВЫСАДКА',()=>begin())
  }else{
   dialog(stage?'Запас O₂ исчерпан':'Потеря сознания','Сигнал потерян',stage>=8?'Повтор начнётся у готовой скважины. Забери два баллона на любой станции O₂.':stage?'Повтор начнётся у принтера с полным баллоном. Нажми Q, чтобы найти ближайшую заправку. Войди в зелёный круг O₂.':'Зажми W и Shift сразу после посадки. Прыгай за 4–6 м до валуна. До принтера 83 м.','ПОВТОРИТЬ ↵',()=>{
    const retry=stage>=8;begin(stage>0,true);releasePilot();rig.freeze(0);state='play';if(retry)resumeBore()
@@ -287,9 +296,9 @@ function hazards(dt,dx,dz){
  }
 }
 function radar(){
- const deep=stage===cave.beacon;
+ const deep=scan>.52;
  $('scan').hidden=false;
- $('scan').innerHTML='ГЕОРАДАР · МАЯК '+ 'ABC'[stage-4]+' · '+Math.round(scan*100)+' %<br>'+(scan<.52?'Накопление сигнала':deep?'Второе эхо · Полость на 18 м':'Сплошной базальт')+'<svg viewBox="0 0 360 70" preserveAspectRatio="none"><path stroke="#31616e" d="M0 10H360M0 30H360M0 50H360M90 0V70M180 0V70M270 0V70"/><g style="clip-path:inset(0 '+(100-scan*100)+'% 0 0)"><path d="M0 16L42 11 89 18 115 15 160 20 227 13 311 15 360 11M0 26L56 23 146 32 270 24 360 21"/>'+(deep?'<path fill="#008ca6" d="M70 52Q110 36 154 43T'+'320'+' 39L'+'310'+' 59Q100 66 70 52Z"/>':'<path d="M0 44L90 39 150 45 300 43 360 37"/>')+'</g><path stroke="white" d="M'+360*scan+' 0v70"/></svg>'
+ $('scan').innerHTML='ГЕОРАДАР · ПОИСК ПОЛОСТИ · '+Math.round(scan*100)+' %<br>'+(deep?'Второе эхо · Полость на 18 м':'Накопление сигнала')+'<svg viewBox="0 0 360 70" preserveAspectRatio="none"><path stroke="#31616e" d="M0 10H360M0 30H360M0 50H360M90 0V70M180 0V70M270 0V70"/><g style="clip-path:inset(0 '+(100-scan*100)+'% 0 0)"><path d="M0 16L42 11 89 18 115 15 160 20 227 13 311 15 360 11M0 26L56 23 146 32 270 24 360 21"/>'+(deep?'<path fill="#008ca6" d="M70 52Q110 36 154 43T'+'320'+' 39L'+'310'+' 59Q100 66 70 52Z"/>':'<path d="M0 44L90 39 150 45 300 43 360 37"/>')+'</g><path stroke="white" d="M'+360*scan+' 0v70"/></svg>'
 }
 function play(dt){
  elapsed+=dt;air-=dt;
@@ -321,37 +330,45 @@ function play(dt){
  }
  rig.pose(time,dt,Math.hypot(dx,dz),y>0);
  if(stage>=8){prepareDive(dt);return}
- const s=sites[stage],near=Math.hypot(s.a-x,s.b-z)<3.2;
+ const s=surfaceGoal(),dist=distanceTo(s);
  ring.visible=false;$('scan').hidden=true;
- if(stage===7){bore(dt,near);return}
- if(stage>=4){
-  if(near&&y===0){
-   if(keys.has('KeyE')){
-    scan=Math.min(1,scan+dt/2.6);ring.visible=true;ring.position.set(x,ground(x,z)+.18,-z);ring.scale.setScalar(.5+scan*7);
-    if(Math.floor(scan*10)!==Math.floor((scan-dt/2.6)*10))tone(460+scan*520);
-   }else say('Удерживай E · Сканировать',.15);
-   radar()
-  }
+ if(stage===7){
+  drill.g.scale.y=Math.min(1,drill.g.scale.y+dt*1.6);
+  bore(dt,dist<3.2&&drill.g.scale.y===1);return
+ }
+ if(stage===4){
+  if(dist>survey.radius||y||!keys.has('KeyE')){scan=0;return}
+  scan=Math.min(1,scan+dt/2.6);
+  ring.visible=true;ring.position.set(x,ground(x,z)+.18,-z);ring.scale.setScalar(.5+scan*7);
+  if(Math.floor(scan*10)!==Math.floor((scan-dt/2.6)*10))tone(460+scan*520);
+  radar();
   if(scan<1)return;
- }else if(!near)return;
- s.g.visible=false;
- stage=stage===cave.beacon?7:stage+1;scan=0;tone(440,.48,990,.17);ring.visible=false;$('scan').hidden=true;
+  stage=7;scan=0;ring.visible=false;$('scan').hidden=true;
+  drill.g.visible=true;drill.g.scale.y=.06;route=false;
+  tone(440,.48,990,.17);say('Полость на 18 м · Подойди к буровой и удерживай F',3);
+  return
+ }
+ if(dist>=3.2)return;
+ s.taken=true;s.g.visible=false;stage++;tone(440,.48,990,.17);
  if(stage===1){
   for(const p of depots)p.g.visible=true;
   atPump=true;air=78;equip();say('O₂ 78 с · Q покажет ближайшую заправку',3);burst(x,ground(x,z)+1,z,55,3,cyan)
- }else if(stage<=4){
-  const gain=Math.min(12,capacity()-air);air+=gain;say(s.name+(gain>=1?' · +'+Math.floor(gain)+' с O₂':'')+(stage===4?' · Георадар готов':''))
- }else if(stage===7){
-  drill.g.visible=true;route=false;say('Маяк '+cave.code+' · Полость на 18 м · Удерживай F',3)
+ }else{
+  const gain=clamp(capacity()-air,0,12);air+=gain;
+  if(stage===4)route=false;
+  say(stage===4?'Буровая собрана · Иди в бирюзовую зону':s.name+' · Детали буровой '+(stage-1)+'/3',2.4)
  }
- else say('Плотный базальт · Проверь маяк '+'ABC'[stage-4],3);
 }
 const projected=new T.Vector3();
 function hud(){
  if(stage>=8){caveHud();return}
- const s=route?closestPump():sites[stage],dist=distanceTo(s);
+ const s=route?closestPump():surfaceGoal(),dist=distanceTo(s);
  $('stats').innerHTML=(stage?'Кислород O₂':'До потери сознания')+'<br><strong>'+Math.max(0,air).toFixed(1)+' с</strong><br><progress max="'+(stage?capacity():13)+'" value="'+air+'"></progress>'+(stage?pumpHint()+reserveInfo():'');
- $('mission').innerHTML=route?'Заправка · Войди в зелёный круг O₂':stage===7?'04 / Маяк '+cave.code+' · Удерживай F · '+Math.floor(scan*100)+' %':!stage?'01 / Доберись до принтера':stage<4?'02 / Собери георадар · '+(stage-1)+'/3':'03 / Найди полость · Маяк '+'ABC'[stage-4]+' · E';
+ const inside=s===survey&&dist<=survey.radius;
+ $('mission').textContent=route?'Заправка · Войди в зелёный круг O₂':
+  stage===7?'04 / Удерживай F у буровой · '+Math.floor(scan*100)+' %':
+  !stage?'01 / Доберись до принтера':stage<4?'02 / Ящики для буровой · '+(stage-1)+'/3':
+  inside?'03 / Удерживай E · Сканировать грунт':'03 / Войди в бирюзовую зону';
  $('tips').textContent='WASD · Мышь — обзор · R — вперёд · Shift — бег · Пробел — прыжок'+(stage>=4?stage===7?' · F — бурить':' · E — сканировать':'');
  $('toast').hidden=time>notice;
  const target=$('target');target.hidden=false;
@@ -362,7 +379,8 @@ function hud(){
  target.style.top=(behind?74:clamp(50-50*projected.y,29,65))+'%';
  target.style.color=route?'#75ffb4':stage<4||stage===7?'#ff8b41':'#76faff';
  target.textContent=(off?direction(s)+' · ':'')+(route?'O₂ · ':'')+s.name+' · '+Math.ceil(dist)+' м';
- if(dist<3.2&&stage>=4&&!route)target.hidden=true;
+ if(s===survey)target.textContent=direction(s)+' · До зоны '+Math.ceil(dist-survey.radius)+' м';
+ if(inside||(dist<3.2&&stage===7&&!route))target.hidden=true;
  $('flash').style.boxShadow='inset 0 0 15vw rgba(255,35,0,'+Math.max(hit,air<5?.35+.19*Math.sin(time*9):0)+')';
 }
 let oxygenStress=0,beatAt=0,visionClock=0;
@@ -397,8 +415,7 @@ function frame(dt){
   descend(dt);
   if(state==='drop'){drawFlight(dt);return}
  }else{tumble(dt);play(dt)}
- dust.visible=time<1&&!stage;
- dust.position.set(flight.px,ground(flight.px,flight.pz)+.04,-flight.pz);dust.material.opacity=clamp(1-time,0,.45);
+ dust.update(dt);
  if(state==='dead'||state==='won')return;
  const h=stage>=10?cave.floor+18-cave.depth:ground(x,z);
  if(time<.43&&flight.impact){

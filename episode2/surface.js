@@ -191,7 +191,7 @@ function land(a,b){
  const pad=smoothstep(0,18,Math.max(Math.abs(a)-20,b-12,-14-b));
  return (raw(a,b)-origin)*(.62+.38*across)*pad;
 }
-const pads=siteLayout.concat(pumpLayout).map(([a,b])=>[a,b,land(a,b)]);
+const pads=siteLayout.concat(pumpLayout,borePads).map(([a,b])=>[a,b,land(a,b)]);
 return (a,b)=>{
  let h=land(a,b);
  if(Math.abs(a)<30)for(const [u,v,level] of pads){

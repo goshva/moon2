@@ -43,19 +43,6 @@ function fitStation(g){
  for(let i=0;i<6;i++)box(rack,i<5?green:orange,-.34+i*.135,.17,.34,.094,.052,.025,false);
  return {stock,display}
 }
-function fitBeacon(g,code){
- const signal=group(g,0,1.76,0);
- box(signal,dark,0,0,0,.98,.44,.28);
- panel(signal,0,0,.15,.91,.35,'GPR • '+code);
- for(let i=0;i<3;i++){
-  const arm=group(g);arm.rotation.y=tau*i/3;
-  box(arm,0x71777a,0,.75,.41,.075,1.35,.09).rotation.x=-.57;
-  ball(arm,orange,0,.19,.77,.13,.075,.13);
- }
- for(let i=0;i<3;i++){
-  const r=hoop(g,.47-i*.095,cyan);r.position.y=2.15+i*.095;
- }
-}
 function instrumentCave(root,valve,lift){
  const meters=[];
  for(const side of [-1,1]){

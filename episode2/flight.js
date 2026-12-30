@@ -114,6 +114,7 @@ function brake(){
  f.kick+=3.8;
  f.cool=.16;f.fuel--;
  rig.shed(f.ice);
+ if(f.alt<32)dust.pulse(f);
  tone(175,.19,32,.16,'triangle');tone(78,.27,24,.13);
 }
 function aim(h){return Math.sqrt(20*Math.max(0,h-RELEASE)+9)}
@@ -207,14 +208,16 @@ function drawFlight(dt){
  const close=smooth(12,110)*(1-smooth(170,580));
  const dist=5.1+480*Math.pow(alt/82000,.77)-5.9*close;
  const fire=clamp(cool*6,0,1);
- const pitch=.18+.67*smooth(10,95)-.71*high-.56*close;
+ // Tilt toward the impact footprint while the jets can still fire.
+ const footprint=smooth(0,3.8)*(1-smooth(12,40));
+ const pitch=.18+.67*smooth(10,95)-.71*high-.56*close+.61*footprint;
  const focus=1.25+.18*close,range=dist*Math.cos(pitch);
  // The flight path and the ground game share the same origin and camera.
  const f=flight;
  foreground.position.set(f.px,ground(f.px,f.pz)+alt,-f.pz);
  cam.near=.12+dist*.025;cam.fov=63-9*wide;cam.updateProjectionMatrix();
  cam.position.set(0,focus+dist*Math.sin(pitch)+.67*(1-wide)*(1-close),range).add(foreground.position);
- cam.lookAt(new T.Vector3(0,focus-.51*f.recoil,-4.1*(1-smooth(0,55))).add(foreground.position));
+ cam.lookAt(new T.Vector3(0,focus-.51*f.recoil-.93*footprint,-4.1*(1-smooth(0,55))*(1-footprint)).add(foreground.position));
  orbitFlight(dt,cam,foreground.position);cam.updateMatrixWorld();
  pilot.rotation.set(0,0,0);
  pilot.position.set(0,f.recoil*smooth(0,2),0);
@@ -238,7 +241,69 @@ function drawFlight(dt){
   o.visible=clock<7;o.position.set(dx*clock,dy*clock,dz*clock);o.rotation.set(clock*dx,clock*dy,0);
  }
  lighting();
- dust.visible=alt<6;dust.position.set(f.px,ground(f.px,f.pz)+.04,-f.pz);dust.material.opacity=(1-alt/6)*.43;
+ dust.update(dt);
  vision(dt);renderer.render(scene,cam);
  flightHud();
+}
+
+// A reusable set of grains and soft unresolved sprays. Each jet imparts
+// radial velocity once, then particles follow ballistic arcs in vacuum.
+function lunarDust(){
+ const count=4800,geo=new T.BufferGeometry();
+ const positions=new T.BufferAttribute(new Float32Array(count*3),3);
+ const appearance=new T.BufferAttribute(new Float32Array(count*3),3);
+ geo.setAttribute('position',positions);geo.setAttribute('grain',appearance);
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{pixels:{value:1}},
+  vertexShader:`
+   attribute vec3 grain;
+   uniform float pixels;
+   varying vec3 tint;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*p;
+    gl_PointSize=clamp(grain.x*pixels/max(.1,-p.z),1.,112.);
+    tint=grain;
+   }`,
+  fragmentShader:`
+   varying vec3 tint;
+   void main(){
+    vec2 d=gl_PointCoord*2.-1.;
+    float fade=max(0.,1.-dot(d,d));
+    gl_FragColor=vec4(mix(vec3(.34,.32,.30),vec3(1.,.97,.91),tint.z),tint.y*fade*fade);
+   }`
+ });
+ const spray=new T.Points(geo,material);spray.frustumCulled=false;scene.add(spray);
+ const pool=Array.from({length:count},()=>({age:0,life:0}));
+ let cursor=0;
+ function reset(){spray.visible=false;for(const p of pool)p.life=0}
+ function pulse(f){
+  const force=1-f.alt/32;
+  for(let n=0;n<350+1450*force;n++){
+   const p=pool[cursor++%count],a=rand()*tau,r=.1+rand()*(.25+.062*f.alt);
+   const dx=Math.cos(a),dz=Math.sin(a),speed=(1+rand()*7)*(.48+force);
+   p.x=f.px+(n%2?.45:-.45)+dx*r;p.z=-f.pz+.15+dz*r;
+   p.h=ground(p.x,-p.z)+.035;p.vx=dx*speed;p.vz=dz*speed;
+   p.vy=(.32+rand()**2*1.35)*(.55+.55*force);p.life=p.vy/.81;
+   p.age=-rand()*.1;p.size=n%3?.012+.022*rand():.34+.65*rand();
+   p.alpha=(n%3?.97:.35)*force;p.light=rand()*.55+.45*Math.max(0,dx);
+  }
+  spray.visible=true;
+ }
+ function update(dt){
+  if(!spray.visible)return;
+  let live=0;
+  for(const p of pool){
+   if(p.age>=p.life)continue;
+   const t=p.age+=dt;
+   if(t<0||t>=p.life)continue;
+   positions.setXYZ(live,p.x+t*p.vx,p.h+t*(p.vy-.81*t),p.z+t*p.vz);
+   appearance.setXYZ(live++,p.size*(1+t*.4),p.alpha*(1-t/p.life),p.light)
+  }
+  geo.setDrawRange(0,live);spray.visible=live>0||pool.some(p=>p.age<0);
+  material.uniforms.pixels.value=renderer.domElement.height*.84;
+  positions.needsUpdate=appearance.needsUpdate=true
+ }
+ return {reset,pulse,update,spray}
 }

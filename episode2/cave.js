@@ -2,9 +2,11 @@
 let cave;
 const hatch={value:0},hatchAt={value:null};
 function locateCave(index){
- const {a,b}=sites[index];
- cave.beacon=index;cave.code='ABC'[index-4];
- Object.assign(drill,{a,b,name:'Буровая · '+cave.code});
+ const [a,b]=borePads[index];
+ const angle=Math.random()*tau,offset=6+Math.random()*7;
+ survey.a=a+offset*Math.sin(angle);survey.b=b+offset*Math.cos(angle);
+
+ Object.assign(drill,{a,b,name:'Буровая'});
  drill.g.position.set(a,ground(a,b),-b);
  cave.floor=ground(a,b)-18;
  cave.root.position.set(a,cave.floor,-b);
@@ -78,7 +80,7 @@ function buildCave(){
  const bottles=[-1,1].map(s=>cylinderPack(reserve,s*.092,0,0,.53));
  const meters=instrumentCave(root,valve,lift);
  cave={root,floor,lift,shaft,lamps,wheel,lamp,reserve,bottles,meters,depth:0,fill:0};
- locateCave(4);resetCave()
+ locateCave(0);resetCave()
 }
 function resetCave(){
  hatch.value=0;cave.root.visible=cave.reserve.visible=false;
@@ -92,7 +94,7 @@ function openBore(){
  tone(890,.55,350);say(stage===9?'Баллоны 2/2 · Подъёмник готов':'Скважина готова · Забери два баллона на станции O₂',3)
 }
 function resumeBore(){
- for(const s of sites)s.g.visible=false;
+ for(const s of sites){s.g.visible=false;s.taken=true}
  x=drill.a;z=drill.b;air=114;openBore()
 }
 function prepareDive(dt){
@@ -147,7 +149,7 @@ function caveCamera(h){
 function caveHud(){
  const s=stage===8?closestPump():stage===9?drill:{a:drill.a,b:drill.b+26};
  const dist=distanceTo(s);
- $('mission').textContent=stage===8?'05 / Баллоны для полости · Любая станция O₂':stage===9?'06 / Подъёмник '+cave.code+' · Удерживай E':stage===10?'Спуск · '+cave.depth.toFixed(1)+' / 18 м':'07 / Заполни полость воздухом · E';
+ $('mission').textContent=stage===8?'05 / Баллоны для полости · Любая станция O₂':stage===9?'06 / Подъёмник · Удерживай E':stage===10?'Спуск · '+cave.depth.toFixed(1)+' / 18 м':'07 / Заполни полость воздухом · E';
  $('stats').innerHTML='Скафандр O₂<br><strong>'+air.toFixed(1)+' с</strong><progress max="'+capacity()+'" value="'+air+'"></progress><br><br>'+reserveInfo();
  $('tips').textContent=stage===10?'Подъёмник · Автоматический спуск':'WASD · Мышь — обзор · R — вперёд · '+(stage===8?'Войди в зелёный круг':stage===9?'E — спуститься':'E — открыть клапан');
  $('toast').hidden=time>notice;
@@ -159,5 +161,5 @@ function caveHud(){
  mark.style.left=clamp(behind?50:50+50*projected.x,18,82)+'%';
  mark.style.top=(behind?67:clamp(50-50*projected.y,30,63))+'%';
  mark.style.color=stage===9?'#ff8b41':'#76ffb8';
- mark.textContent=direction(s)+' · '+(stage===8?'Баллоны · '+s.name:stage===9?'Подъёмник '+cave.code:'Клапан')+' · '+Math.ceil(dist)+' м'
+ mark.textContent=direction(s)+' · '+(stage===8?'Баллоны · '+s.name:stage===9?'Подъёмник':'Клапан')+' · '+Math.ceil(dist)+' м'
 }

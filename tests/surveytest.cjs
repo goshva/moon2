@@ -49,7 +49,7 @@ console.log(await p.evaluate(()=>{
  for(const fps of [30,60,90])for(const reaction of [0,.2,.3,.4]){
   begin();keys.add('KeyA');keys.add('KeyW');let delay=0,dt=1/fps;
   while(state==='drop'&&flight.clock<41){
-   if(!$('radarWrap').hidden||!$('navigation').hidden||flight.px||flight.pz||pilot.rotation.z||pilot.rotation.x)throw Error('drift or early radar')
+   if(!$('radarWrap').hidden||flight.px||flight.pz||pilot.rotation.z||pilot.rotation.x)throw Error('drift or early radar')
    if(flight.speed>1.01*aim(flight.alt)){delay+=dt;if(delay>=reaction){brake();delay=0}}else delay=0;
    frame(dt);
   }

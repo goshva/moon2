@@ -21,38 +21,22 @@ new ResizeObserver(resizeMinimap).observe(minimapCanvas);
 
 function updateMinimap(dt) {
   const below=stage>=10;
-  $('radarWrap').hidden=!navVisible||!$('scan').hidden;
-  $('navigation').hidden=!navVisible;
-  if(!navVisible)return;
+  $('radarWrap').hidden=!navVisible||!$('scan').hidden||stage===10;
+  if($('radarWrap').hidden)return;
   const pump=closestPump();
   const goal=below?{a:drill.a,b:drill.b+26,name:'Клапан'}:
     stage===8?pump:stage===9?drill:surfaceGoal();
   const target=route&&stage<8?pump:goal;
   const px=x,pz=z;
   const dist=s=>Math.hypot(s.a-px,s.b-pz);
-  const remaining=s=>Math.ceil(Math.max(0,dist(s)-(s.radius||0)));
-  const row=(s,label)=>label+'<span>'+(s===survey&&!remaining(s)?'В зоне · E':remaining(s)+' м · '+direction(s))+'</span>';
-  $('navGoal').hidden=stage===8;
-  $('navGoal').innerHTML=row(goal,goal.name);
-  $('navPump').hidden=below||!stage;
-  $('navPump').innerHTML=row(pump,'O₂ · '+pump.name);
-  if($('radarWrap').hidden)return;
-  const extent=stage<7?Math.max(dist(target),dist(survey)+survey.radius):dist(target);
-  const range=below?36:Math.max(stage===4?48:120,Math.ceil(extent*1.08/16)*16);
-  const seconds=Math.max(0,air);
-  $('radarRange').textContent=Math.ceil(range)+' M';
-  $('radarMode').textContent=below?'CAVE':'WALK';
-  $('radarAlt').textContent=Math.round(below?-cave.depth:y);
-  $('radarNear').textContent=target===pump?'O₂':below?'VALVE':stage>=7?'LIFT':stage>=4?'ZONE':stage?'BOX':'SITE';
-  $('radarDist').textContent=remaining(target);
-  $('radarO2').textContent=Math.round(seconds*100/(stage?capacity():13));
-  $('radarTime').textContent=[Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
+  const extent=stage===4?Math.max(dist(target),dist(survey)+survey.radius):dist(target);
+  const range=below?36:Math.max(stage===4?48:stage?72:100,Math.ceil(extent*1.08/16)*16);
   if(mmSize!==minimapCanvas.clientWidth||minimapCanvas.width!==Math.floor(mmSize*mmDpr))resizeMinimap();
   const w = mmSize, h = mmSize;
   const cx = w / 2, cy = h / 2;
   const R_OUTER = w / 2 - 2;
   const R_INNER = w * 0.005;
-  const RING_COUNT = 6;
+  const RING_COUNT = 3;
 
   mmCtx.clearRect(0, 0, w, h);
 
@@ -88,7 +72,7 @@ function updateMinimap(dt) {
 
   mmCtx.strokeStyle = 'rgba(255,255,255,0.22)';
   mmCtx.lineWidth = 0.6;
-  for (let a = 0; a < 360; a += 10) {
+  for (let a = 0; a < 360; a += 30) {
     const rad = (a - 90) * Math.PI / 180;
     const x1 = cx + Math.cos(rad) * R_INNER;
     const y1 = cy + Math.sin(rad) * R_INNER;
@@ -98,19 +82,6 @@ function updateMinimap(dt) {
     mmCtx.moveTo(x1, y1);
     mmCtx.lineTo(x2, y2);
     mmCtx.stroke();
-  }
-
-  mmCtx.fillStyle = 'rgba(255,255,255,0.75)';
-  mmCtx.font = `${Math.max(8, w * 0.028)}px ui-monospace, monospace`;
-  mmCtx.textAlign = 'center';
-  mmCtx.textBaseline = 'middle';
-  for (let a = 0; a < 360; a += 10) {
-    const rad = (a - 90) * Math.PI / 180;
-    const labelR = R_OUTER - w * 0.045;
-    const tx = cx + Math.cos(rad) * labelR;
-    const ty = cy + Math.sin(rad) * labelR;
-    const label = a === 0 ? '0' : String(a);
-    mmCtx.fillText(label, tx, ty);
   }
 
   radarSweepAngle = (radarSweepAngle + 84*dt) % 360;
@@ -170,7 +141,7 @@ function updateMinimap(dt) {
     mmCtx.lineWidth = 2;
     mmCtx.shadowColor = color;
     mmCtx.shadowBlur = 6;
-    const s = size * 3;
+    const s = size * 1.8;
     mmCtx.beginPath();
     mmCtx.moveTo(x - s, y); mmCtx.lineTo(x + s, y);
     mmCtx.moveTo(x, y - s); mmCtx.lineTo(x, y + s);
@@ -182,7 +153,7 @@ function updateMinimap(dt) {
     const p=project(s.a,s.b);
     if(p.inside)drawCross(p.x,p.y,color,size);
   }
-  if(stage<7){
+  if(stage===4){
     const p=project(survey.a,survey.b),r=survey.radius*R_PX/range;
     mmCtx.save();
     mmCtx.beginPath();mmCtx.arc(p.x,p.y,r,0,tau);
@@ -196,9 +167,10 @@ function updateMinimap(dt) {
     mmCtx.stroke();mmCtx.restore();
     mmCtx.save();mmCtx.beginPath();mmCtx.arc(p.x,p.y,r,0,tau);
     mmCtx.strokeStyle='#65fff6';mmCtx.lineWidth=1.6;mmCtx.setLineDash([5,3]);mmCtx.stroke();mmCtx.restore();
-    for(const crate of sites.slice(1))if(!crate.taken&&crate!==target)mark(crate,'#ff9944',2);
+
   }
-  if(!below&&stage)for(const d of depots)mark(d,'#639fff',2.5);
+  if(stage>0&&stage<4)for(const crate of sites.slice(1))if(!crate.taken&&crate!==target)mark(crate,'#ff9944',2);
+  if(stage&&stage<8&&air<25&&target!==pump)mark(pump,'#639fff',2.5);
   // Fixed player chevron, the map turns with the camera.
   mmCtx.beginPath();mmCtx.moveTo(cx,cy-7);mmCtx.lineTo(cx+5,cy+5);
   mmCtx.lineTo(cx,cy+3);mmCtx.lineTo(cx-5,cy+5);mmCtx.closePath();

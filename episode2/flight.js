@@ -181,22 +181,20 @@ function flightHud(){
  const {alt,speed,clock,cool,fuel}=flight,ratio=speed/aim(alt);
  const hot=ratio>1.01,slow=ratio<.73;
  const color=hot?'#ff753f':slow?'#ffce87':'#79e5fa';
- $('stats').innerHTML='Высота<br><strong>'+(alt>=1000?(alt/1000).toFixed(2)+' км':alt.toFixed(1)+' м')+'</strong><br><br>Скорость ↓<br><strong style="color:'+color+'">'+speed.toFixed(1)+' м/с</strong>';
- $('mission').innerHTML='<span class="accent">'+(clock<2?'Отделение':alt>1000?'Орбитальный спуск':alt>50?'Сближение':'Посадка')+'</span><br>Сброс на 2 м · Касание ≤ '+touchLabel+' м/с';
- $('tips').textContent='Пробел / клик · Торможение     ПКМ · Обзор';
  const f=flight;
- if(alt<20)$('mission').innerHTML=(f.loose?'Модуль отделён':'До сброса '+(alt-RELEASE).toFixed(1)+' м')+'<br>Скорость '+speed.toFixed(2)+' / '+(f.loose?touchLabel:releaseLabel)+' м/с';
+ $('stats').style.color='white';
+ $('stats').innerHTML='<strong>'+(alt>=1000?(alt/1000).toFixed(2)+' км':alt.toFixed(1)+' м')+'</strong><br><span style="color:'+color+'">↓ '+speed.toFixed(1)+' м/с</span>';
+ $('mission').textContent=f.loose?'Касание ≤ '+touchLabel+' м/с':alt<20?'До сброса '+(alt-RELEASE).toFixed(1)+' м · Цель ≤ '+releaseLabel+' м/с':'';
+ $('tips').textContent=f.loose?'После касания · W + Shift':'';
+ $('flight').hidden=!!f.loose;
  $('flight').style.setProperty('--pos',clamp((ratio-.25)*70,0,100)+'%');
  $('cue').style.color=color;
- $('cue').textContent=!fuel?'Бак пуст':hot?'Тормози':slow?'Жди':cool>.04?'Импульс':'В норме';
- $('reserve').textContent='Импульсы '+fuel+' / '+MAX_BURNS;
- $('battery').textContent=(FLIGHT_LIMIT-clock).toFixed(1)+' с';
+ $('cue').textContent=!fuel?'Бак пуст':hot?'Тормози · Пробел':slow?'Жди':cool>.04?'Импульс':'В норме';
+ $('reserve').textContent='Тяга × '+fuel;
+ $('battery').textContent=clock>FLIGHT_LIMIT-10?(FLIGHT_LIMIT-clock).toFixed(1)+' с':'';
  $('battery').style.color=clock>FLIGHT_LIMIT-5?'#ff723e':'white';
  $('flash').style.boxShadow='inset 0 0 12vw rgba(255,87,28,'+clamp((ratio-1.08)*.72,0,.45)+')';
  if(f.loose){
-  $('cue').textContent='Свободное падение';$('cue').style.color='#9be9ff';
-  $('tips').textContent='После касания · W + Shift к принтеру';
-  $('battery').textContent='—';$('reserve').textContent='Тяга отключена';
   $('flash').style.boxShadow='none';
  }
  if(!f.loose&&hot&&clock>flight.warning){flight.warning=clock+.58;tone(745,.08,520,.044)}

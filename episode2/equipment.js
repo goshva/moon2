@@ -87,10 +87,6 @@ function pump(){
  }
  atPump=near;
 }
-function pumpHint(){
- const station=closestPump();
- return '<div style="color:#76ffb8;line-height:1.55;margin-top:8px">'+(atPump?'Скафандр заправлен':('O₂ · '+station.name+' · '+Math.ceil(distanceTo(station))+' м<br>'+direction(station)+'<br>Q · '+(route?'К заданию':'К баллону')))+'</div>'
-}
 function bore(dt,near){
  if(!near||y>0)return;
  const active=keys.has('KeyF');

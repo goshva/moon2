@@ -93,9 +93,3 @@ function setBottles(count,station){
  cave.reserve.visible=count>0;
  cave.bottles.forEach((o,i)=>o.visible=i<count)
 }
-function reserveInfo(){
- const pct=Math.floor(cave.fill*100);
- return '<div style="color:#ffcb73;margin-top:8px;line-height:1.55">Для полости · '+cave.count+'/2'+
-  (stage>=10?'<br>Запас '+(100-pct)+' % · Подано '+pct+' %<br>Давление '+(101.3*cave.fill).toFixed(1)+' кПа':
-   atPump&&cave.count<2?'<br>E · Взять оба баллона':cave.count===2?'<br>Баллоны закреплены':'')+'</div>'
-}

@@ -236,7 +236,7 @@ function say(message,duration=2){
 function begin(checkpoint=false,retry=false){
  if(!checkpoint&&!retry)locateCave(Math.floor(Math.random()*borePads.length));
  resetModule();resetVision();navVisible=true;
- $('radarWrap').hidden=$('navigation').hidden=true;
+ $('radarWrap').hidden=true;
  keys.clear();state=checkpoint?'play':'drop';stage=checkpoint?1:0;
  x=y=vy=time=scan=shake=hit=notice=elapsed=0;z=checkpoint?81:0;air=stage?78:13;
  $('hud').hidden=$('pause').hidden=false;$('menu').hidden=true;
@@ -380,41 +380,52 @@ function play(dt){
  s.taken=true;s.g.visible=false;stage++;tone(440,.48,990,.17);
  if(stage===1){
   for(const p of depots)p.g.visible=true;
-  atPump=true;air=78;equip();say('O₂ 78 с · Q покажет ближайшую заправку',3);burst(x,ground(x,z)+1,z,55,3,cyan)
+  atPump=true;air=78;equip();say('Скафандр надет',1.2);burst(x,ground(x,z)+1,z,55,3,cyan)
  }else{
   const gain=clamp(capacity()-air,0,12);air+=gain;
   if(stage===4)route=false;
-  say(stage===4?'Буровая собрана · Иди в бирюзовую зону':s.name+' · Детали буровой '+(stage-1)+'/3',2.4)
+  say(stage===4?'Буровая собрана':s.name+' получен'+(s===sites[1]?'а':''),1.2)
  }
 }
 const projected=new T.Vector3();
+function showTask(message,goal=null,hint=''){
+ const busy=!$('scan').hidden,low=air<(stage?18:5);
+ $('stats').style.color=low?'#ff945d':'#fff';
+ $('stats').innerHTML='O₂ &nbsp;<strong>'+Math.max(0,air).toFixed(1)+' с</strong><progress max="'+(stage?capacity():13)+'" value="'+air+'"></progress>';
+ $('toast').hidden=busy||time>=notice;
+ $('tips').textContent=!busy&&$('toast').hidden?hint:'';
+ const marker=$('target');
+ marker.hidden=true;
+ if(busy){$('mission').textContent='';return}
+ if(goal){
+  const dist=Math.ceil(Math.max(0,distanceTo(goal)-(goal.radius||0)));
+  const level=stage===11?cave.floor:ground(goal.a,goal.b);
+  projected.set(goal.a,level+3.6,-goal.b).project(cam);
+  const visible=relative(goal).forward>0&&Math.abs(projected.x)<.94&&Math.abs(projected.y)<.68;
+  if(!visible)message+=' · '+direction(goal);
+  if(dist)message+=' · '+dist+' м';
+  if(visible&&goal!==survey&&dist>4){
+   marker.hidden=false;marker.style.left=50+50*projected.x+'%';marker.style.top=50-50*projected.y+'%';
+   marker.style.color=route||stage===8?'#75ffb4':'#ff8b41'
+  }
+ }
+ $('mission').textContent=message
+}
 function hud(){
  if(stage>=8){caveHud();return}
- const s=route?closestPump():surfaceGoal(),dist=distanceTo(s);
- $('stats').innerHTML=(stage?'Кислород O₂':'До потери сознания')+'<br><strong>'+Math.max(0,air).toFixed(1)+' с</strong><br><progress max="'+(stage?capacity():13)+'" value="'+air+'"></progress>'+(stage?pumpHint()+reserveInfo():'');
- const inside=s===survey&&dist<=survey.radius;
- $('mission').textContent=route?'Заправка · Войди в зелёный круг O₂':
-  stage===7?'04 / Удерживай F у буровой · '+Math.floor(scan*100)+' %':
-  !stage?'01 / Доберись до принтера':stage<4?'02 / Ящики для буровой · '+(stage-1)+'/3':
-  inside?'03 / Удерживай E · Сканировать грунт':'03 / Войди в бирюзовую зону';
- $('tips').textContent='WASD · Мышь — обзор · R — вперёд · Shift — бег · Пробел — прыжок'+(stage>=4?stage===7?' · F — бурить':' · E — сканировать':'');
- $('toast').hidden=time>notice;
- const target=$('target');target.hidden=false;
- projected.set(s.a,ground(s.a,s.b)+3.6,-s.b).project(cam);
- const local=relative(s),behind=local.forward< -1;
- const off=behind||Math.abs(projected.x)>1;
- target.style.left=clamp(behind?50+local.right*3:50+50*projected.x,16,84)+'%';
- target.style.top=(behind?74:clamp(50-50*projected.y,29,65))+'%';
- target.style.color=route?'#75ffb4':stage<4||stage===7?'#ff8b41':'#76faff';
- target.textContent=(off?direction(s)+' · ':'')+(route?'O₂ · ':'')+s.name+' · '+Math.ceil(dist)+' м';
- if(s===survey)target.textContent=direction(s)+' · До зоны '+Math.ceil(dist-survey.radius)+' м';
- if(inside||(dist<3.2&&stage===7&&!route))target.hidden=true;
+ const goal=route?closestPump():surfaceGoal();
+ const inside=goal===survey&&distanceTo(goal)<=survey.radius;
+ const message=route?'Заправка O₂':!stage?'Скафандр':stage<4?'Буровая '+(stage-1)+'/3 · '+goal.name:
+  stage===7?'К буровой':inside?'Удерживай E · Сканировать':'Войди в бирюзовую зону';
+ const hint=!stage?(time<4?'W + Shift · Беги к принтеру':''):
+  atPump&&!cave.count?'E · Взять баллоны':route?'Q · Вернуться к заданию':air<25?'Q · Найти кислород':'';
+ showTask(message,inside?null:goal,hint);
  $('flash').style.boxShadow='inset 0 0 15vw rgba(255,35,0,'+Math.max(hit,air<5?.35+.19*Math.sin(time*9):0)+')';
 }
 let oxygenStress=0,beatAt=0,visionClock=0;
 function resetVision(){
  oxygenStress=beatAt=visionClock=0;
- $('vision').style.opacity=0;$('cold').textContent='';
+ $('vision').style.opacity=0;
  if(renderer)renderer.domElement.style.filter='';
 }
 function vision(dt){
@@ -431,9 +442,6 @@ function vision(dt){
  const beat=Math.exp(-10*Math.abs(phase));
  $('vision').style.opacity=clamp(s*(.86+.25*beat),0,1);
  renderer.domElement.style.filter=s>.02?'saturate('+(1-.72*s)+') brightness('+(1-.23*s*s)+')':'';
- const ice=Math.round(flight.ice*100);
- $('cold').innerHTML=drop?'Иней · '+ice+' %<br>'+(s>.29?'Дефицит O₂':ice>80?'Криосон':'Пробуждение'):
-  !stage?'Дефицит O₂':s>.35?'Мало O₂':'';
  cam.rotateZ(.014*s*s*Math.sin(4*visionClock));
  cam.updateMatrixWorld();
 }

@@ -147,19 +147,8 @@ function caveCamera(h){
  cam.lookAt(x-Math.sin(look.yaw)*2,h+1.22+y*.5,-z-Math.cos(look.yaw)*2)
 }
 function caveHud(){
- const s=stage===8?closestPump():stage===9?drill:{a:drill.a,b:drill.b+26};
- const dist=distanceTo(s);
- $('mission').textContent=stage===8?'05 / Баллоны для полости · Любая станция O₂':stage===9?'06 / Подъёмник · Удерживай E':stage===10?'Спуск · '+cave.depth.toFixed(1)+' / 18 м':'07 / Заполни полость воздухом · E';
- $('stats').innerHTML='Скафандр O₂<br><strong>'+air.toFixed(1)+' с</strong><progress max="'+capacity()+'" value="'+air+'"></progress><br><br>'+reserveInfo();
- $('tips').textContent=stage===10?'Подъёмник · Автоматический спуск':'WASD · Мышь — обзор · R — вперёд · '+(stage===8?'Войди в зелёный круг':stage===9?'E — спуститься':'E — открыть клапан');
- $('toast').hidden=time>notice;
- const mark=$('target');
- mark.hidden=stage===10||!$('scan').hidden;
- if(mark.hidden)return;
- projected.set(s.a,stage===11?cave.floor+2.9:ground(s.a,s.b)+3.6,-s.b).project(cam);
- const behind=relative(s).forward<0;
- mark.style.left=clamp(behind?50:50+50*projected.x,18,82)+'%';
- mark.style.top=(behind?67:clamp(50-50*projected.y,30,63))+'%';
- mark.style.color=stage===9?'#ff8b41':'#76ffb8';
- mark.textContent=direction(s)+' · '+(stage===8?'Баллоны · '+s.name:stage===9?'Подъёмник':'Клапан')+' · '+Math.ceil(dist)+' м'
+ if(stage===8)showTask('Забери баллоны O₂',closestPump(),'Войди в зелёный круг');
+ if(stage===9)showTask('Подъёмник',drill);
+ if(stage===10)showTask('Спуск · '+cave.depth.toFixed(1)+' / 18 м');
+ if(stage===11)showTask('Клапан',{a:drill.a,b:drill.b+26})
 }

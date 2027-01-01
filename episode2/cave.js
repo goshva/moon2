@@ -104,7 +104,7 @@ function prepareDive(dt){
  scan=keys.has('KeyE')?Math.min(1,scan+dt/.85):0;
  $('scan').hidden=false;$('scan').innerHTML='Удерживай E · Спуститься<progress max="1" value="'+scan+'"></progress>';
  if(scan>=1){
-  stage=10;scan=0;keys.clear();resetLook();$('scan').hidden=true;
+  stage=10;scan=0;keys.clear();resetMotion();resetLook();$('scan').hidden=true;
   cave.startX=x;cave.startZ=z;
   for(const p of impacts){p.m.visible=p.o.visible=false}
   for(const p of particles)p.life=0;
@@ -122,7 +122,7 @@ function underground(dt,dx,dz){
  }else{
   x=clamp(x+dx*dt,drill.a-4,drill.a+4);z=clamp(z+dz*dt,drill.b-1,drill.b+28);
   vy-=8*dt;y=Math.max(0,y+vy*dt);if(!y)vy=0;
-  if(dx||dz)pilot.rotation.y=Math.atan2(-dx,dz);
+  movePose(dt,dx,dz);
   const active=Math.hypot(x-drill.a,z-drill.b-26)<2.9&&!y;
   $('scan').hidden=!active;
   if(active){
@@ -138,7 +138,7 @@ function underground(dt,dx,dz){
    if(cave.fill>=1){caveHud();finish(true);return}
   }
  }
- rig.pose(time,dt,stage===10?0:Math.hypot(dx,dz),y>0);
+ if(stage===10)rig.pose(time,dt,0,false);
  cave.lamp.position.set(x-drill.a,20.5-cave.depth+y,drill.b-z+.6)
 }
 function caveCamera(h){

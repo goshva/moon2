@@ -1,7 +1,15 @@
 'use strict';
-const look={yaw:0,pitch:0,drag:false};
+const look={yaw:0,pitch:0,drag:false,pan:0,tilt:0,height:null};
 function resetLook(){
- look.yaw=look.pitch=0;look.drag=false;
+ look.yaw=look.pitch=look.pan=look.tilt=0;look.drag=false;look.height=null;
+}
+function centerLook(){
+ look.pan=-Math.atan2(Math.sin(look.yaw),Math.cos(look.yaw));look.tilt=-look.pitch;
+}
+function smoothLook(dt){
+ const k=1-Math.exp(-dt*30);
+ look.yaw=(look.yaw+look.pan*k)%tau;look.pitch+=look.tilt*k;
+ look.pan*=1-k;look.tilt*=1-k;
 }
 function freeMouse(){
  look.drag=false;
@@ -11,13 +19,17 @@ function relative(site){
  const a=site.a-x,b=site.b-z,c=Math.cos(look.yaw),s=Math.sin(look.yaw);
  return {right:c*a+s*b,forward:c*b-s*a}
 }
-function orbitGround(h){
+function orbitGround(h,dt){
+ const level=h+y*.5;
+ if(look.height===null)look.height=level;
+ look.height+=clamp(level-look.height,-1,1)*(1-Math.exp(-dt*11));
+ look.height=clamp(look.height,level-.42,level+.42);
  const c=Math.cos(look.yaw),s=Math.sin(look.yaw);
  const radius=5.1*Math.cos(look.pitch);
  const a=x+s*radius,b=z-c*radius;
- const up=Math.max(h+2.85+y*.5+5.1*Math.sin(look.pitch),ground(a,b)+.6);
- cam.position.set(a,up+shake*(rand()-.5),-b);
- cam.lookAt(x-s*4.1+shake*(rand()-.5),h+y*.55+1.25-2.7*Math.sin(look.pitch),-z-c*4.1)
+ const up=Math.max(look.height+2.85+5.1*Math.sin(look.pitch),ground(a,b)+.6);
+ cam.position.set(a,up+shake*.29*Math.sin(time*47),-b);
+ cam.lookAt(x-s*4.1+shake*.22*Math.sin(time*39),look.height+y*.05+1.25-2.7*Math.sin(look.pitch),-z-c*4.1)
 }
 function orbitFlight(dt,lens,center){
  if(!look.drag){
@@ -50,6 +62,12 @@ window.addEventListener('pointercancel',stopDrag);
 window.addEventListener('mousemove',e=>{
  if(state!=='play'&&!(state==='drop'&&look.drag))return;
  if(!look.drag&&e.target!==renderer.domElement&&document.pointerLockElement!==renderer.domElement)return;
- look.yaw=(look.yaw-e.movementX*Math.max(.0045,tau/innerWidth))%tau;
+ const pan=-e.movementX*Math.max(.0045,tau/innerWidth);
+ if(state==='play'){
+  look.pan+=pan;
+  look.tilt=clamp(look.pitch+look.tilt+e.movementY*.0035,-.4,.91)-look.pitch;
+  return
+ }
+ look.yaw=(look.yaw+pan)%tau;
  look.pitch=clamp(look.pitch+e.movementY*.0035,-.4,.91)
 });

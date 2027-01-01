@@ -345,28 +345,51 @@ function astronaut(parent){
   }
  }
  const frost=frostLayer(g,cloth);
- let phase=0,stride=0;
- function pose(t,dt,speed,airborne,flightMode=false,thrust=0,recoil=0){
-  stride=flightMode?0:T.MathUtils.lerp(stride,Math.min(1,speed/8),1-Math.exp(-dt*15));
-  phase=flightMode?0:phase+dt*(8+speed*.76);
-  const swing=Math.sin(phase),lift=Math.cos(phase);
-  hips.position.y=.94+(flightMode?0:stride*(.063*swing*swing-.028));
-  hips.rotation.y=.095*swing*stride;
-  spine.rotation.set(-.21*stride-.07*thrust,-.29*swing*stride,.04*stride*lift);
-  neck.rotation.set(.13*stride+.035*Math.sin(t*3),.12*Math.sin(t*1.6)+.13*swing*stride,0);
+ let phase=0,stride=0,jump=0,landing=0,wasAir=false;
+ function resetGait(){phase=stride=jump=landing=0;wasAir=false}
+ function pose(t,dt,speed,airborne,flightMode=false,thrust=0,recoil=0,bank=0){
+  const mix=T.MathUtils.lerp;
+  if(flightMode)resetGait();
+  const pace=clamp(speed/9,0,1);
+  stride+=(Math.sqrt(pace)-stride)*(1-Math.exp(-dt*15));
+  jump+=((airborne&&!flightMode?1:0)-jump)*(1-Math.exp(-dt*17));
+  if(wasAir&&!airborne)landing=1;
+  wasAir=airborne&&!flightMode;
+  const absorb=4*landing*(1-landing);
+  landing*=Math.exp(-dt*9);
+  const old=phase;
+  phase+=dt*(6.8+5.1*pace)*Math.min(1,speed/2)*(1-.9*jump);
+  const swing=Math.sin(phase),lift=Math.cos(phase),weight=stride*(1-jump);
+  const contact=Math.floor((phase-1.08)/Math.PI);
+  const stepped=!airborne&&speed>1&&contact!==Math.floor((old-1.08)/Math.PI);
+  const breath=flightMode?0:.004*Math.sin(2.6*t)*(1-stride);
+  hips.position.y=.94+weight*(.062*swing*swing-.041)-.078*absorb+breath;
+  hips.position.x=.024*weight*lift;
+  hips.rotation.y=.095*swing*weight;
+  hips.rotation.z=.034*weight*lift+.046*bank;
+  spine.rotation.set(-.19*stride-.07*thrust-.12*absorb,-.24*swing*weight,.105*bank-.055*weight*lift);
+  neck.rotation.set(.13*stride+.035*Math.sin(t*3),.12*Math.sin(t*1.6)+.13*swing*weight+.22*bank,-.07*bank);
   if(flightMode){
    spine.rotation.x-=.6*recoil;
    neck.rotation.x+=.9*recoil;
   }
   for(const {s,leg,knee,foot,arm,elbow,hand} of joints){
-   const f=s*swing*stride;
-   leg.rotation.x=flightMode?.41+.19*s*Math.sin(t*2):airborne?.55+s*.34:.075+.21*stride+.77*f;
-   leg.rotation.z=s*(flightMode?.18:.025);
-   knee.rotation.x=flightMode?-.65-.17*s*Math.sin(t*2):airborne?-1.1:-.135-stride*(.32+Math.max(0,s*lift)*1.16);
-   foot.rotation.x=flightMode?-.26:-.43*f;
-   arm.rotation.set(flightMode?.48-.12*thrust:-.17-.81*f,0,s*(flightMode?.29:.13+stride*.08));
-   elbow.rotation.x=flightMode?1.03:.31+stride*1.02+.18*f;
-   hand.rotation.x=-.11;
+   const f=s*swing*weight;
+   // Solve the thigh and shin against the ankle's rolling path.
+   const recovery=Math.max(0,s*lift);
+   const reach=.45*f, rise=weight*(.29*recovery*recovery+.068*swing*swing);
+   const drop=hips.position.y-.092-rise-s*hips.rotation.z*.091;
+   const length=clamp(Math.hypot(reach,drop),.20,.851);
+   const bend=Math.acos(clamp((length*length-.433**2-.419**2)/(2*.433*.419),-1,1));
+   const thigh=Math.atan2(reach,drop)+Math.atan2(.419*Math.sin(bend),.433+.419*Math.cos(bend));
+   leg.rotation.x=flightMode?.41+.19*s*Math.sin(t*2):mix(thigh,.53+s*.29,jump);
+   leg.rotation.z=s*(flightMode?.18:.025)-hips.rotation.z*.65;
+   knee.rotation.x=flightMode?-.65-.17*s*Math.sin(t*2):mix(-bend,-1.04+s*.09,jump);
+   foot.rotation.x=flightMode?-.26:mix(bend-thigh-.55*weight*recovery+.13*f,-.12,jump);
+   const drive=s*Math.sin(phase-.22)*weight;
+   arm.rotation.set(flightMode?.48-.12*thrust:-.17-.67*drive+.15*jump,0,s*(flightMode?.29:.13+stride*.07+.21*jump));
+   elbow.rotation.x=flightMode?1.03:.31+stride*.87-.2*drive+.14*jump;
+   hand.rotation.x=-.11-.09*drive;
    if(flightMode){
     leg.rotation.x-=recoil*.9;
     knee.rotation.x+=recoil*1.35;
@@ -385,6 +408,7 @@ function astronaut(parent){
    const freedom=1-frost.amount.value;
    neck.rotation.set(neck.rotation.x*freedom,neck.rotation.y*freedom,neck.rotation.z*freedom);
   }
+  return stepped?(contact%2?-1:1):0
  }
  equip(true);pose(0,0,0,false);
  function brace(weight){
@@ -396,5 +420,5 @@ function astronaut(parent){
    arm.rotation.z+=s*.42*weight;
   }
  }
- return {g,equip,pose,brace,...frost}
+ return {g,equip,pose,resetGait,brace,...frost}
 }

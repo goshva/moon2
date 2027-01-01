@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), T=THREE;
 const keys=new Set(), clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), tau=Math.PI*2;
 let renderer,scene,cam,pilot,rig,jet,earth,shadow,ring,sites,rocks,impacts,particles;
-let state='menu',stage=0,x,z,y,vy,time,air,scan,shake,hit,lastStep,notice,elapsed;
+let state='menu',stage=0,x,z,y,vy,time,air,scan,shake,hit,notice,elapsed;
 let sound=true,audio;
 function tone(freq,duration=.12,end=freq,gain=.06,type='sine'){
  if(!sound||!audio)return;
@@ -43,7 +43,7 @@ window.onkeydown=e=>{
    route=!route;say(route?'Войди в зелёный круг O₂ · Автозаправка':'Маршрут к заданию',2);
   }
   if(state==='play'&&e.code==='KeyM'&&!e.repeat)navVisible=!navVisible;
-  if(e.code==='KeyR'){resetLook();}
+  if(e.code==='KeyR'){if(state==='drop')resetLook();else centerLook()}
   keys.add(e.code);
   if(e.code==='KeyE'&&!e.repeat&&state==='play'&&stage>0&&stage<=8)pump();
  }
@@ -238,13 +238,13 @@ function begin(checkpoint=false,retry=false){
  resetModule();resetVision();navVisible=true;
  $('radarWrap').hidden=$('navigation').hidden=true;
  keys.clear();state=checkpoint?'play':'drop';stage=checkpoint?1:0;
- x=y=vy=time=scan=shake=hit=lastStep=notice=elapsed=0;z=checkpoint?81:0;air=stage?78:13;
+ x=y=vy=time=scan=shake=hit=notice=elapsed=0;z=checkpoint?81:0;air=stage?78:13;
  $('hud').hidden=$('pause').hidden=false;$('menu').hidden=true;
  $('scan').hidden=$('toast').hidden=true;
  for(const p of particles)p.life=0;
  impacts.forEach((p,i)=>{p.wait=i*.82+.32;p.o.visible=p.m.visible=false});
  sites.forEach((s,i)=>{s.taken=i<stage;s.g.visible=!s.taken});
- resetEquipment();resetCave();resetLook();radarSmoothedAngle=0;ring.visible=false;equip();releasePilot();dust.reset();
+ resetEquipment();resetCave();resetMotion();resetLook();radarSmoothedAngle=0;ring.visible=false;equip();releasePilot();dust.reset();
  for(const p of particles)p.o.visible=false;
  if(!checkpoint){launch();tone(190,1.8,28,.26,'triangle')}
 }
@@ -300,14 +300,48 @@ function radar(){
  $('scan').hidden=false;
  $('scan').innerHTML='ГЕОРАДАР · ПОИСК ПОЛОСТИ · '+Math.round(scan*100)+' %<br>'+(deep?'Второе эхо · Полость на 18 м':'Накопление сигнала')+'<svg viewBox="0 0 360 70" preserveAspectRatio="none"><path stroke="#31616e" d="M0 10H360M0 30H360M0 50H360M90 0V70M180 0V70M270 0V70"/><g style="clip-path:inset(0 '+(100-scan*100)+'% 0 0)"><path d="M0 16L42 11 89 18 115 15 160 20 227 13 311 15 360 11M0 26L56 23 146 32 270 24 360 21"/>'+(deep?'<path fill="#008ca6" d="M70 52Q110 36 154 43T'+'320'+' 39L'+'310'+' 59Q100 66 70 52Z"/>':'<path d="M0 44L90 39 150 45 300 43 360 37"/>')+'</g><path stroke="white" d="M'+360*scan+' 0v70"/></svg>'
 }
+// Integrate an exponential response so stopping distance is stable across frame rates.
+const motion={vx:0,vz:0,bank:0};
+function resetMotion(){
+ motion.vx=motion.vz=motion.bank=0;
+ rig.resetGait()
+}
+function steer(dt,tx,tz){
+ const rate=y>0?7:tx||tz?13:18;
+ const blend=1-Math.exp(-rate*dt);
+ const dx=tx+(motion.vx-tx)*blend/(rate*dt);
+ const dz=tz+(motion.vz-tz)*blend/(rate*dt);
+ motion.vx+=(tx-motion.vx)*blend;motion.vz+=(tz-motion.vz)*blend;
+ if(!tx&&!tz&&Math.hypot(motion.vx,motion.vz)<.01)motion.vx=motion.vz=0;
+ return {dx,dz}
+}
+function movePose(dt,dx,dz){
+ const speed=Math.hypot(dx,dz);
+ let turn=0;
+ if(speed>.12){
+  const angle=Math.atan2(-dx,dz)-pilot.rotation.y;
+  turn=Math.atan2(Math.sin(angle),Math.cos(angle));
+  pilot.rotation.y+=clamp(turn*(1-Math.exp(-dt*15)),-dt*12,dt*12)
+ }
+ motion.bank+=(clamp(turn,-1,1)*Math.min(1,speed/6)-motion.bank)*(1-Math.exp(-dt*10));
+ const foot=rig.pose(time,dt,speed,y>0,false,0,0,motion.bank);
+ if(foot){
+  const a=x+foot*.12*Math.cos(pilot.rotation.y),b=z+foot*.12*Math.sin(pilot.rotation.y);
+  if(stage<10)burst(a,ground(a,b)+.06,b,5,1.3,0x999495);
+  tone(78,.09,36,.1)
+ }
+}
 function play(dt){
+ if(dt<=0)return;
+ smoothLook(dt);
  elapsed+=dt;air-=dt;
  const key=(a,b)=>Number(keys.has(a)||keys.has(b));
  const ax=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),az=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
  const speed=(key('ShiftLeft','ShiftRight')?9:5.4)/Math.max(1,Math.hypot(ax,az));
- const dx=(ax*Math.cos(look.yaw)-az*Math.sin(look.yaw))*speed;
- const dz=(az*Math.cos(look.yaw)+ax*Math.sin(look.yaw))*speed;
+ const {dx,dz}=steer(dt,(ax*Math.cos(look.yaw)-az*Math.sin(look.yaw))*speed,
+   (az*Math.cos(look.yaw)+ax*Math.sin(look.yaw))*speed);
  if(stage>=10){underground(dt,dx,dz);return}
+ const oldX=x,oldZ=z;
  x=clamp(x+dx*dt,-510,510);
  z=clamp(z+dz*dt,-370,660);
  vy-=8*dt;y=Math.max(0,y+vy*dt);if(!y)vy=0;
@@ -320,15 +354,9 @@ function play(dt){
  }
  hazards(dt,dx,dz);pump();
  if(air<=0){finish(false);return}
- const moving=ax||az;
- if(moving&&y===0&&time>lastStep){
-  burst(x,ground(x,z)+.08,z,6,1.8,0x999495);lastStep=time+1.6/speed;tone(78,.09,36,.12);
- }
- if(moving){
-  const turn=Math.atan2(-dx,dz)-pilot.rotation.y;
-  pilot.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*17));
- }
- rig.pose(time,dt,Math.hypot(dx,dz),y>0);
+ const actual=Math.hypot(x-oldX,z-oldZ)/(dt*Math.max(.01,Math.hypot(dx,dz)));
+ const travel=Math.min(1,actual);
+ movePose(dt,dx*travel,dz*travel);
  if(stage>=8){prepareDive(dt);return}
  const s=surfaceGoal(),dist=distanceTo(s);
  ring.visible=false;$('scan').hidden=true;
@@ -423,7 +451,7 @@ function frame(dt){
   rig.brace(flight.impact*Math.sin(Math.PI*(.08+time*.92/.43)));
  }
  pilot.position.set(x,h+y,-z);
- if(stage>=10)caveCamera(h);else orbitGround(h);
+ if(stage>=10)caveCamera(h);else orbitGround(h,dt);
  // Keep tanks between the camera and pilot from blocking the view.
  for(const p of depots){
   p.g.visible=stage>0&&stage<10&&!(distanceTo(p)<6.5&&relative(p).forward<-.35)
